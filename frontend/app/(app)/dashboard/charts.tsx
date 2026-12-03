@@ -342,7 +342,7 @@ export function TrendChart({ data, actions }: { data: Summary; actions: Action[]
         <div role="group" aria-label="Chỉ số" className="flex rounded-md bg-raised p-0.5 ring-1 ring-border">
           {TABS.map(([k, label]) => (
             <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}
-              className={`h-9 cursor-pointer rounded-sm px-2.5 text-[13px] md:h-7 ${tab === k ? "bg-surface font-medium text-ink ring-1 ring-border" : "text-muted hover:text-ink"}`}>
+              className={`h-11 cursor-pointer rounded-sm px-2.5 text-[13px] md:h-7 ${tab === k ? "bg-surface font-medium text-ink ring-1 ring-border" : "text-muted hover:text-ink"}`}>
               {label}
             </button>
           ))}

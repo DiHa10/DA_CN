@@ -90,7 +90,7 @@ export default function ImportPage() {
 
       <SectionRow title="Nhập tay" description={<>
         <p>Cho góp ý khách nói trực tiếp với nhân viên hoặc ghi trong sổ góp ý.</p>
-        <p>Khách tự gửi được qua mã QR, xem ở trang <Link href="/stores" className="font-medium text-accent hover:underline">Cửa hàng</Link>.</p>
+        <p>Khách tự gửi được qua mã QR, xem ở trang <Link href="/stores" className="tap font-medium text-accent hover:underline">Cửa hàng</Link>.</p>
       </>}>
         <form onSubmit={addManual} className="space-y-4">
           <div>

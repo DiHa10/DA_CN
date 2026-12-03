@@ -270,7 +270,7 @@ body {
 }
 /* nút giữ để xóa: thanh đỏ chạy đầy trong --hold, thả sớm thì rút về nhanh */
 .hold {
-  @apply relative isolate cursor-pointer overflow-hidden rounded-sm border border-negative px-3 py-2 text-sm font-medium text-negative select-none;
+  @apply relative isolate min-h-11 cursor-pointer overflow-hidden rounded-sm border border-negative px-3 py-2 text-sm font-medium text-negative select-none md:min-h-0;
 }
 .hold::before {
   content: "";

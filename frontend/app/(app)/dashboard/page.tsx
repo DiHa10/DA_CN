@@ -88,7 +88,7 @@ export default function DashboardPage() {
           <div role="group" aria-label="Khoảng thời gian" className="flex rounded-md bg-raised p-0.5 ring-1 ring-border">
             {RANGES.map(([k, label]) => (
               <button key={k} type="button" aria-pressed={range === k} onClick={() => pick(k)}
-                className={`h-10 cursor-pointer rounded-sm px-3 text-[13px] transition-colors duration-150 md:h-8 ${
+                className={`h-11 cursor-pointer rounded-sm px-3 text-[13px] transition-colors duration-150 md:h-8 ${
                   range === k ? "bg-surface font-medium text-ink ring-1 ring-border" : "text-muted hover:text-ink"}`}>
                 {label}
               </button>

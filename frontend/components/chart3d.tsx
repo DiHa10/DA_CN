@@ -82,7 +82,7 @@ export function Chart3D({ option, height, label, flat, onClick }: {
           <div role="group" aria-label="Kiểu xem biểu đồ" className="flex shrink-0 rounded-md bg-raised p-0.5 ring-1 ring-border">
             {(["3d", "2d"] as const).map((m) => (
               <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
-                className={`h-9 min-w-11 cursor-pointer rounded-sm px-2.5 text-[13px] md:h-7 ${mode === m ? "bg-surface font-medium text-ink ring-1 ring-border" : "text-muted hover:text-ink"}`}>
+                className={`h-11 min-w-11 cursor-pointer rounded-sm px-2.5 text-[13px] md:h-7 ${mode === m ? "bg-surface font-medium text-ink ring-1 ring-border" : "text-muted hover:text-ink"}`}>
                 {m.toUpperCase()}
               </button>
             ))}
