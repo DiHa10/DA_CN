@@ -39,7 +39,7 @@ export default function ForgotPage() {
           <button disabled={busy} className="btn btn-primary btn-go h-11 w-full">{busy ? "Đang gửi…" : "Gửi link đặt lại"}</button>
         </form>
       )}
-      <p className="mt-6 text-sm text-muted"><Link href="/login" className="font-medium text-accent hover:underline">Quay lại đăng nhập</Link></p>
+      <p className="mt-6 text-sm text-muted"><Link href="/login" className="tap font-medium text-accent hover:underline">Quay lại đăng nhập</Link></p>
     </AuthCard>
   );
 }

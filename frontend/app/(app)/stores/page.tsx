@@ -5,6 +5,7 @@ import { MembersSettings } from "@/components/members-settings";
 import { ReportSettings } from "@/components/report-settings";
 import { useStores } from "@/components/store-context";
 import { api, json, type Store } from "@/lib/api";
+import { copyText } from "@/lib/clipboard";
 import { ROLE_LABEL } from "@/lib/labels";
 import { Check, Copy, ExternalLink, Plus } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
@@ -142,7 +143,7 @@ function QrPanel({ store, origin }: { store: Store; origin: string }) {
   }
 
   async function copy() {
-    await navigator.clipboard.writeText(url);
+    if (!(await copyText(url))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
   }

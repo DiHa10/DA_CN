@@ -2,6 +2,7 @@
 
 import { api, json } from "@/lib/api";
 import { Icon3D } from "@/components/icon3d";
+import { copyText } from "@/lib/clipboard";
 import { ASPECT_LABEL, SENTIMENT_PILL } from "@/lib/labels";
 import { shake } from "@/lib/motion";
 import { Check, Copy, Phone, Star } from "lucide-react";
@@ -67,7 +68,7 @@ export default function PublicReviewPage() {
   }
 
   async function copyZalo() {
-    await navigator.clipboard.writeText(store!.zalo_phone!);
+    if (!(await copyText(store!.zalo_phone!))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
   }
@@ -88,8 +89,8 @@ export default function PublicReviewPage() {
               <section aria-label="Nhắn Zalo cho quản lý" className="mt-8 rounded-lg border border-border bg-surface p-5">
                 <h2 className="text-[17px] font-semibold text-ink">Muốn được xử lý ngay?</h2>
                 <p className="mt-1 text-sm text-muted">Nhắn Zalo cho quản lý quán:</p>
-                <div className="mt-3 flex items-center gap-3">
-                  <span className="num text-[24px] font-semibold tracking-wide text-ink">{formatPhone(store.zalo_phone)}</span>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <span className="num text-[22px] font-semibold tracking-wide whitespace-nowrap text-ink">{formatPhone(store.zalo_phone)}</span>
                   <button type="button" onClick={copyZalo} className="btn h-11">
                     {copied ? <><Check aria-hidden className="size-4" />Đã chép</> : <><Copy aria-hidden strokeWidth={1.75} className="size-4" />Sao chép số</>}
                   </button>

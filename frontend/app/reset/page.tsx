@@ -35,10 +35,10 @@ function Reset() {
     <AuthCard title="Đặt mật khẩu mới" intro="Mật khẩu tối thiểu 8 ký tự.">
       {done ? (
         <p role="status" className="text-sm">
-          Đã đổi mật khẩu. <Link href="/login" className="font-medium text-accent hover:underline">Đăng nhập bằng mật khẩu mới</Link>
+          Đã đổi mật khẩu. <Link href="/login" className="tap font-medium text-accent hover:underline">Đăng nhập bằng mật khẩu mới</Link>
         </p>
       ) : !token ? (
-        <p role="alert" className="text-sm">Link không đủ thông tin. Hãy mở lại link trong email, hoặc <Link href="/forgot" className="font-medium text-accent hover:underline">yêu cầu link mới</Link>.</p>
+        <p role="alert" className="text-sm">Link không đủ thông tin. Hãy mở lại link trong email, hoặc <Link href="/forgot" className="tap font-medium text-accent hover:underline">yêu cầu link mới</Link>.</p>
       ) : (
         <form onSubmit={submit} className="space-y-4">
           <div>

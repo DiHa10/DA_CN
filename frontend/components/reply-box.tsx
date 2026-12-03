@@ -1,6 +1,7 @@
 "use client";
 
 import { api, json, type Review } from "@/lib/api";
+import { copyText } from "@/lib/clipboard";
 import { formatDate } from "@/lib/labels";
 import { Check, Copy } from "lucide-react";
 import { Busy } from "./dots";
@@ -46,13 +47,9 @@ export function ReplyBox({ storeId, review, onSaved }: { storeId: number; review
     });
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(review.reply_text ?? "");
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setError("Trình duyệt không cho sao chép, hãy bôi đen và sao chép thủ công");
-    }
+    if (!(await copyText(review.reply_text ?? ""))) return setError("Trình duyệt không cho sao chép, hãy bôi đen và sao chép thủ công");
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   }
 
   if (!editing) {
