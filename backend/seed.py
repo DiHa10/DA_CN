@@ -8,24 +8,30 @@
 
 Chạy: .venv/Scripts/python seed.py           tạo các quán mẫu còn thiếu
       .venv/Scripts/python seed.py --reset   xóa 3 quán mẫu rồi tạo lại (không đụng quán khác)
-Tài khoản: demo@example.test / demo12345. Cần NLP_MODEL_DIR như khi chạy backend để phân tích bằng PhoBERT.
+Tài khoản: demo@example.test. Mật khẩu và số quản lý đọc từ DEMO_PASSWORD, DEMO_PHONE trong .env; thiếu mật khẩu thì
+tài khoản mới nhận mật khẩu ngẫu nhiên in ra màn hình, thiếu số thì form góp ý không hiện khung liên hệ. Cần NLP_MODEL_DIR như khi chạy backend để phân tích bằng PhoBERT.
 """
 
+import os
 import random
+import secrets
 import sys
 from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 
+from dotenv import load_dotenv
 from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.migrate import migrate
 from app.models import Review, Store, StoreAction, StoreMember, User
-from app.security import hash_password
+from app.schemas import normalize_phone
+from app.security import hash_password, verify_password
 from app.services.analysis import analyze_reviews
 from app.services.spam import is_near_duplicate
 from app.timeutil import VN, vn_date
 
-EMAIL, PASSWORD = "demo@example.test", "demo12345"
+EMAIL = "demo@example.test"
 DAYS = 130  # đủ cho mốc 40 ngày trước: 28 ngày trước mốc + 8 tuần nền
 
 # (khen, chê): câu ngắn model đã đọc đúng. Model đọc sai "thịt bò dai" (khen), "nước dùng nguội" (trung lập),
@@ -120,14 +126,20 @@ def main(reset: bool):
     migrate()
     rng = random.Random(42)
     now = datetime.now(timezone.utc)
+    phone, password = normalize_phone(os.getenv("DEMO_PHONE")), os.getenv("DEMO_PASSWORD")
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.email == EMAIL))
         if not user:
-            user = User(email=EMAIL, password_hash=hash_password(PASSWORD))
+            if not password:
+                password = secrets.token_urlsafe(12)
+                print(f"Mật khẩu của {EMAIL}: {password}")
+            user = User(email=EMAIL, password_hash=hash_password(password))
             db.add(user)
             db.flush()
+        elif password and not verify_password(password, user.password_hash):  # đổi DEMO_PASSWORD rồi chạy lại là đổi mật khẩu
+            user.password_hash = hash_password(password)
         ids = []
-        for n, (slug, name, rate, per_day, actions) in enumerate(STORES, 1):
+        for slug, name, rate, per_day, actions in STORES:
             old = db.scalar(select(Store).where(Store.slug == slug))
             if old and not reset:
                 print(f"Đã có {name}, bỏ qua (thêm --reset để tạo lại).")
@@ -137,8 +149,7 @@ def main(reset: bool):
                     sys.exit(f"Quán {slug} không phải của {EMAIL}, không xóa.")
                 db.delete(old)
                 db.flush()
-            # số quản lý mẫu cho khung "Gọi / Nhắn Zalo" trên form góp ý; thay bằng số thật trước khi demo
-            store = Store(name=name, slug=slug, zalo_phone=f"090000000{n}",
+            store = Store(name=name, slug=slug, zalo_phone=phone,
                           members=[StoreMember(user_id=user.id, role="owner")])
             db.add(store)
             db.flush()
@@ -157,9 +168,10 @@ def main(reset: bool):
         db.commit()
     print("Đang phân tích…")
     analyze_reviews(ids)
-    print(f"Xong. Đăng nhập {EMAIL} / {PASSWORD}")
+    print(f"Xong. Đăng nhập {EMAIL}")
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định cp1252, không in được tiếng Việt
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
     main("--reset" in sys.argv)

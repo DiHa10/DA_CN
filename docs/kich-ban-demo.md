@@ -28,7 +28,7 @@ Kết quả đúng có các dòng `Phở Ngon Quận 1: 453 review, 2 mốc`, `P
 >
 > `--reset` chỉ xóa 3 quán "Phở Ngon" (kèm gợi ý AI của 3 quán đó), không đụng quán khác.
 
-**Bước 3. Đăng nhập bằng địa chỉ mạng LAN.** Chạy `ipconfig` để lấy IPv4 của máy, mở `http://<IP-LAN>:3000` và đăng nhập `demo@example.test` / `demo12345`. Không dùng `localhost`, vì mã QR lấy địa chỉ từ thanh địa chỉ và điện thoại sẽ không mở được. Điện thoại và laptop phải cùng một mạng Wi-Fi.
+**Bước 3. Đăng nhập bằng địa chỉ mạng LAN.** Chạy `ipconfig` để lấy IPv4 của máy, mở `http://<IP-LAN>:3000` và đăng nhập `demo@example.test` (mật khẩu là `DEMO_PASSWORD` trong file `.env`). Không dùng `localhost`, vì mã QR lấy địa chỉ từ thanh địa chỉ và điện thoại sẽ không mở được. Điện thoại và laptop phải cùng một mạng Wi-Fi.
 
 **Bước 4. Tạo sẵn gợi ý AI.** Sau khi seed, gợi ý cũ đã mất nên phải tạo lại. Ở trang **Tổng quan**:
 

@@ -17,7 +17,7 @@ docker compose up -d --build
 ```
 Lần đầu mất 10–20 phút (tải image, cài thư viện, tải model Qwen ~2 GB). Xong thì mở http://localhost:3000 và bấm Đăng ký.
 
-Tạo sẵn tài khoản và dữ liệu demo (`demo@example.test` / `demo12345`):
+Tạo sẵn tài khoản và dữ liệu demo (`demo@example.test`, mật khẩu là `DEMO_PASSWORD` trong `.env`):
 ```bash
 docker compose exec backend python seed.py
 ```
@@ -37,7 +37,7 @@ cd backend && python -m venv .venv && .venv/Scripts/python -m pip install -r req
 .venv/Scripts/python seed.py
 ```
 ```bash
-.venv/Scripts/python -m uvicorn app.main:app --reload
+.venv/Scripts/python -m uvicorn app.main:app --reload --env-file ../.env
 ```
 `seed.py` tạo tài khoản demo và 3 quán mẫu (xem đầu file `backend/seed.py`; `--reset` để tạo lại).
 
@@ -55,7 +55,7 @@ backend/.venv/Scripts/python -m pip install torch==2.5.1 --index-url https://dow
 ```
 - Chạy backend kèm biến môi trường (trong thư mục `backend`):
 ```bash
-NLP_MODEL_DIR=../ml/models/absa .venv/Scripts/python -m uvicorn app.main:app --reload
+NLP_MODEL_DIR=../ml/models/absa .venv/Scripts/python -m uvicorn app.main:app --reload --env-file ../.env
 ```
 Nếu `seed.py` đã chạy trước khi bật PhoBERT, chạy lại `seed.py --reset` (cũng đặt `NLP_MODEL_DIR`) để review mẫu được phân tích bằng PhoBERT.
 
@@ -114,7 +114,7 @@ Bật PhoBERT trong backend: đặt biến môi trường `NLP_MODEL_DIR=D:/DA_C
 cd backend
 python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements.txt
-.venv/Scripts/python -m uvicorn app.main:app --reload
+.venv/Scripts/python -m uvicorn app.main:app --reload --env-file ../.env
 ```
 Dữ liệu demo (3 quán mẫu, tài khoản ghi trong `seed.py`): `.venv/Scripts/python seed.py` (thêm `--reset` để tạo lại)
 

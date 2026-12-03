@@ -32,7 +32,7 @@ class ApifyError(Exception):
 def token() -> str | None:
     if value := os.getenv("APIFY_TOKEN", "").strip():
         return value
-    # chạy trực tiếp (start.bat) không nạp .env; đọc lúc dùng nên dán token xong không cần khởi động lại backend
+    # đọc thẳng file lúc dùng nên dán token xong không cần khởi động lại backend
     if ENV_FILE.is_file():
         for line in ENV_FILE.read_text(encoding="utf-8-sig").splitlines():
             key, _, value = line.partition("=")

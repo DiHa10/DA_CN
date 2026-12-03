@@ -10,7 +10,7 @@ start "Ollama" cmd /k "set OLLAMA_MODELS=%ROOT%.ollama\models&& set OLLAMA_HOST=
 rem cho PostgreSQL nhan ket noi truoc khi backend chay migration
 timeout /t 4 /nobreak >nul
 
-start "Backend" cmd /k "cd /d "%ROOT%backend" && set NLP_MODEL_DIR=%ROOT%ml\models\absa&& set DATABASE_URL=postgresql+psycopg://feedback:feedback@localhost:5432/feedback&& .venv\Scripts\python.exe -m uvicorn app.main:app --port 8000"
+start "Backend" cmd /k "cd /d "%ROOT%backend" && set NLP_MODEL_DIR=%ROOT%ml\models\absa&& set DATABASE_URL=postgresql+psycopg://feedback:feedback@localhost:5432/feedback&& .venv\Scripts\python.exe -m uvicorn app.main:app --port 8000 --env-file ..\.env"
 
 start "Frontend" cmd /k "cd /d "%ROOT%frontend" && npm run dev"
 

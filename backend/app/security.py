@@ -1,5 +1,6 @@
 import hashlib
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -12,12 +13,12 @@ from .db import get_db
 from .models import Store, StoreMember, User
 
 PRODUCTION = os.getenv("APP_ENV") == "production"
-DEV_SECRET = "dev-secret-change-me"
-SECRET_KEY = os.getenv("SECRET_KEY", DEV_SECRET)
-# ai biết khóa ký JWT là tự tạo được token đăng nhập vào mọi tài khoản: production không được chạy với khóa mặc định
-if PRODUCTION and (SECRET_KEY == DEV_SECRET or len(SECRET_KEY) < 32):
+SECRET_KEY = os.getenv("SECRET_KEY", "")
+# ai biết khóa ký JWT là tự tạo được token đăng nhập vào mọi tài khoản: không để khóa nào nằm trong code
+if PRODUCTION and len(SECRET_KEY) < 32:
     raise RuntimeError("APP_ENV=production cần SECRET_KEY ngẫu nhiên dài ít nhất 32 ký tự "
                        '(tạo bằng: python -c "import secrets; print(secrets.token_urlsafe(48))")')
+SECRET_KEY = SECRET_KEY or secrets.token_urlsafe(48)  # chạy thử không có .env: khóa tạm, khởi động lại là phải đăng nhập lại
 TOKEN_TTL = timedelta(hours=12)
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
