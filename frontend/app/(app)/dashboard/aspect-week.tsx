@@ -39,7 +39,8 @@ export function AspectWeekChart({ data }: { data: Summary }) {
   const option = useMemo<EOption>(() => ({
     tooltip: { ...TOOLTIP, formatter: (p: { value: number[] }) => tip(p.value[0], p.value[1]) },
     visualMap: levelLegend(2),
-    grid3D: scene3D(Math.max(70, weeks.length * 11), Math.max(36, aspects.length * 13)),
+    // máy quay lại gần, khung dời lên để nhãn trục dưới không chạm chú giải
+    grid3D: { ...scene3D(Math.max(70, weeks.length * 11), Math.max(36, aspects.length * 13), 0.9), top: -80 },
     xAxis3D: { type: "category", data: labels, name: "" },
     yAxis3D: { type: "category", data: names, name: "" },
     zAxis3D: { type: "value", min: 0, max: 100, name: "", axisLabel: { formatter: "{value}%" } },
@@ -77,7 +78,7 @@ export function AspectWeekChart({ data }: { data: Summary }) {
         </p>
       )}
       <div className="mt-2">
-        <Chart3D option={option} height={430} label={summary} onClick={open}
+        <Chart3D option={option} height={510} label={summary} onClick={open}
           flat={<EChart option={flat} height={56 + aspects.length * 42} label={summary} onClick={open} />} />
       </div>
     </section>
