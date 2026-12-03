@@ -185,5 +185,6 @@ Biến môi trường tùy chọn cho backend: `OLLAMA_URL` (mặc định `http
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 - Đặt nginx (hoặc reverse proxy khác) trước frontend và ghi đè header `X-Forwarded-For` bằng IP thật (`proxy_set_header X-Forwarded-For $remote_addr;`). Next.js giữ nguyên header do client gửi, nên thiếu bước này thì giới hạn theo IP có thể bị lách; khi đó chỉ còn trần 30 góp ý/phút cho mỗi quán.
+- Trên Windows, `start-demo.bat` chạy cả bộ ở chế độ production và mở ra internet bằng Tailscale Funnel (đặt `SECRET_KEY`, `APP_URL` trong `.env` trước).
 - Backend chỉ nghe trên `127.0.0.1` (mặc định của uvicorn), không mở cổng 8000 ra ngoài.
 - Không dùng user/mật khẩu `feedback` của PostgreSQL dev.
