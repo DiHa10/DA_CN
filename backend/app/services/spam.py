@@ -32,9 +32,9 @@ NEAR_LIMIT = 300
 REASONS = ("duplicate", "burst", "gibberish", "rating_mismatch")
 
 
-def client_hash(ip: str) -> str:
-    """Băm IP kèm khóa bí mật: đủ để nhận ra cùng một máy, không lưu và không dò ngược được IP."""
-    return hmac.new(SECRET_KEY.encode(), ip.encode(), hashlib.sha256).hexdigest()[:32]
+def client_hash(sender: str) -> str:
+    """Băm IP và mã máy kèm khóa bí mật: đủ để nhận ra cùng một máy, không lưu và không dò ngược được IP."""
+    return hmac.new(SECRET_KEY.encode(), sender.encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def is_gibberish(text: str) -> bool:

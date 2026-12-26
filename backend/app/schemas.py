@@ -163,6 +163,10 @@ class ReviewIn(BaseModel):
         return self
 
 
+class PublicReviewIn(ReviewIn):
+    device: str | None = Field(default=None, max_length=64)  # mã ngẫu nhiên trình duyệt tự giữ
+
+
 class DemoIn(BaseModel):
     text: str = Field(min_length=2, max_length=300)
 
