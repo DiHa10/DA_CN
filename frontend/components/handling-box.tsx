@@ -29,7 +29,8 @@ export function HandlingBox({ storeId, review, onSaved }: { storeId: number; rev
     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       <label htmlFor={id} className="text-muted">Xử lý lời chê</label>
       <select id={id} className={`control h-11 text-xs md:h-7 ${review.status === "done" ? "border-positive text-positive" : ""}`}
-        value={review.status ?? ""} disabled={busy} onChange={(e) => save(e.target.value || null, review.status_note ?? "")}>
+        value={review.status ?? ""} disabled={busy}
+        onChange={(e) => save(e.target.value || null, editing ? note : review.status_note ?? "")} /* đang gõ dở ghi chú thì lưu luôn, không bỏ */>
         <option value="">Chưa xử lý</option>
         {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
