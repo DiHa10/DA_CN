@@ -106,7 +106,7 @@ export function ComplaintFlow({ flow, since }: { flow: Summary["complaint_flow"]
           ? <>Còn <b className="font-medium">{todo}/{total}</b> lượt chê chưa xử lý{backlog.n ? <>, tồn nhiều nhất ở <b className="font-medium">{aspectName(backlog.a)}</b> ({backlog.n} lượt)</> : null}.</>
           : <>Cả {total} lượt chê đều đã có người xử lý.</>}
       </p>
-      <div className="mt-2 overflow-x-auto md:overflow-visible"><div className="min-w-[520px]">
+      <div tabIndex={0} role="group" aria-label="Biểu đồ, cuộn ngang để xem hết" className="mt-2 overflow-x-auto md:overflow-visible"><div className="min-w-[520px]">
         <EChart option={option} height={Math.max(300, aspects.length * 58)} label={summary} onClick={open} />
       </div></div>
       <details className="mt-2 text-sm">

@@ -216,7 +216,7 @@ export function TimeHeatmap({ data }: { data: Summary["by_time"] }) {
           </p>
           <div className="mt-2">
             <Chart3D option={option3d} height={400} label={summary} flat={
-              <div className="overflow-x-auto"><div className="min-w-[440px]">
+              <div tabIndex={0} role="group" aria-label="Biểu đồ, cuộn ngang để xem hết" className="overflow-x-auto"><div className="min-w-[440px]">
                 <EChart option={option} height={56 + slots.length * 40} label={summary} />
               </div></div>
             } />

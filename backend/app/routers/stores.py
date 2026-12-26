@@ -29,13 +29,13 @@ def list_stores(user: User = Depends(get_current_user), db: Session = Depends(ge
 @router.post("", response_model=StoreOut, status_code=201)
 def create_store(body: StoreIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if db.scalar(select(Store).where(Store.slug == body.slug)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Slug đã được dùng")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Đường dẫn này đã có quán dùng, hãy chọn đường dẫn khác")
     store = Store(**body.model_dump(), members=[StoreMember(user_id=user.id, role="owner")])
     db.add(store)
     try:
         db.commit()
     except IntegrityError:  # hai yêu cầu cùng slug qua bước kiểm tra trên cùng lúc
-        raise HTTPException(status.HTTP_409_CONFLICT, "Slug đã được dùng")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Đường dẫn này đã có quán dùng, hãy chọn đường dẫn khác")
     store.role = "owner"
     return store
 

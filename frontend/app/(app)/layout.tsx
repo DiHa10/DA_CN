@@ -225,7 +225,7 @@ function StoreGate({ children }: { children: React.ReactNode }) {
     <p role="alert">Không tải được danh sách quán: {error}.{" "}
       <button onClick={() => location.reload()} className="tap cursor-pointer font-medium text-accent hover:underline">Tải lại trang</button></p>
   );
-  if (pathname.startsWith("/stores")) return children;
+  if (pathname.startsWith("/stores") || pathname.startsWith("/account")) return children;
   if (!stores) return <p className="text-muted">Đang tải…</p>;
   if (!stores.length)
     return (

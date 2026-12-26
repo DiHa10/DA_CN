@@ -11,7 +11,7 @@ import { useStores } from "@/components/store-context";
 import { api, can, json, type Review } from "@/lib/api";
 import { ASPECT_LABEL, formatDate, SENTIMENT_LABEL, SOURCE_LABEL, SPAM_LABEL } from "@/lib/labels";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const PAGE = 50;
@@ -29,7 +29,6 @@ export default function ReviewsPage() {
 function Reviews() {
   const { store } = useStores();
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const [reviews, setReviews] = useState<Review[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
@@ -67,11 +66,24 @@ function Reviews() {
   }, [store?.id, query]);
 
   function setFilter(key: string, value: string) {
-    const q = new URLSearchParams(query);
+    const q = new URLSearchParams(location.search); // không dùng query: đổi hai bộ lọc liên tiếp thì query chưa kịp có cái trước
     if (value) q.set(key, value);
     else q.delete(key);
-    router.replace(`${pathname}?${q}`);
+    history.replaceState(null, "", `${pathname}?${q}`); // đổi địa chỉ ngay, router.replace phải chờ máy chủ
   }
+
+  // vừa nhập xong thì phân tích còn chạy: hỏi lại tới khi có kết quả, chỉ thay các dòng đang chờ
+  const waiting = reviews?.some((r) => !r.analysis);
+  useEffect(() => {
+    if (!store || !waiting) return;
+    const t = setInterval(async () => {
+      const page = await api<Review[]>(`/stores/${store.id}/reviews?${new URLSearchParams([...new URLSearchParams(query), ["limit", "200"]])}`).catch(() => []);
+      const fresh = new Map(page.map((r) => [r.id, r]));
+      setReviews((cur) => cur && cur.map((r) => (r.analysis ? r : fresh.get(r.id) ?? r)));
+    }, 4000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store?.id, query, waiting]);
 
   // mở danh sách tiêu cực = đã xem; giữ nhãn "Mới" trên các dòng vừa xem cho tới khi rời trang
   useEffect(() => {
@@ -144,7 +156,7 @@ function Reviews() {
         </span>
         {FILTERS.some((f) => params.get(f)) && (
           <button className="cursor-pointer px-2 text-sm font-medium text-accent hover:underline"
-            onClick={() => router.replace(sentiment ? `${pathname}?sentiment=${sentiment}` : pathname)}>
+            onClick={() => history.replaceState(null, "", sentiment ? `${pathname}?sentiment=${sentiment}` : pathname)}>
             Xóa bộ lọc
           </button>
         )}

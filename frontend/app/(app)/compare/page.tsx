@@ -31,10 +31,18 @@ export default function ComparePage() {
         Tỉ lệ đánh giá tiêu cực {data.days} ngày qua, đặt các chi nhánh cạnh nhau.
       </p>
 
-      <CompareCharts data={data} aspects={aspects} />
+      {data.overall.mentions ? (
+        <>
+          <CompareCharts data={data} aspects={aspects} />
 
-      <h2 className="heading mt-8 mb-2">Bảng số liệu</h2>
-      <CompareTable data={data} aspects={aspects} onSelect={select} />
+          <h2 className="heading mt-8 mb-2">Bảng số liệu</h2>
+          <CompareTable data={data} aspects={aspects} onSelect={select} />
+        </>
+      ) : (
+        <p className="mt-5 rounded-lg border border-dashed border-control px-4 py-3 text-sm text-muted">
+          Chưa có đánh giá nào trong {data.days} ngày qua để so sánh.
+        </p>
+      )}
     </div>
   );
 }
