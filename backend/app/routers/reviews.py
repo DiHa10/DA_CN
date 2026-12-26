@@ -180,7 +180,7 @@ def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int],
             existing.add(ext)
         reviews.append(Review(
             store_id=store.id, content=content, external_id=ext,
-            source=str(_clean(row.get("source")) or "csv")[:20],
+            source=_source(_clean(row.get("source"))),
             rating=int(rating) if not pd.isna(rating) and 1 <= rating <= 5 else None,
             author=str(author)[:200] if author is not None else None,
             created_at=created or datetime.now(timezone.utc),
@@ -278,6 +278,13 @@ def _excel_safe(text: str) -> str:
     text = strip_control(text)  # dữ liệu lưu từ trước khi có bước lọc lúc nhận
     # nội dung do khách gõ: chuỗi mở đầu bằng = + - @ sẽ thành công thức khi mở bằng Excel
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def _source(value) -> str:
+    """Mã nguồn ("google") hoặc tên hiện trong file Excel xuất ra ("Google Maps"). Nguồn lạ tính là nhập từ file:
+    biểu đồ "Góp ý đến từ đâu" và bộ lọc Nguồn chỉ biết bốn nguồn này, để nguyên thì review biến mất khỏi đó."""
+    text = str(value or "").strip().lower()
+    return next((key for key, label in SOURCE_VI.items() if text in (key, label.lower())), "csv")
 
 
 def _parse_time(value) -> datetime | None:
