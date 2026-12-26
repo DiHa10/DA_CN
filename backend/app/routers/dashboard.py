@@ -1,5 +1,5 @@
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
@@ -20,6 +20,19 @@ SLOTS = [("Sáng", 6, 11), ("Trưa", 11, 14), ("Chiều", 14, 18), ("Tối", 18,
 
 
 MAX_QUOTES = 12  # số lời chê gần nhất của mỗi khía cạnh được xem xét để trích
+
+
+MAX_WEEKS = 520  # 10 năm: khoảng dài hơn là do một dòng gõ nhầm năm (1900), điền đủ tuần chỉ thêm hàng nghìn cột trống
+
+
+def _weeks(mondays) -> list[str]:
+    """Mọi tuần từ tuần đầu tới tuần cuối có góp ý, kể cả tuần không có góp ý nào: bỏ tuần trống thì
+    hai tuần cách nhau cả tháng đứng sát nhau trên biểu đồ xu hướng, và mốc cải thiện ở tuần đó không có chỗ vẽ."""
+    if not mondays:
+        return []
+    first, last = date.fromisoformat(min(mondays)), date.fromisoformat(max(mondays))
+    n = (last - first).days // 7 + 1
+    return sorted(mondays) if n > MAX_WEEKS else [(first + timedelta(weeks=i)).isoformat() for i in range(n)]
 
 
 def is_complaint(r: Review) -> bool:
@@ -122,10 +135,10 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
         "avg_rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
         "rating_dist": [ratings.count(n) for n in range(1, 6)],  # số lượt 1★..5★
         "previous": previous,
-        "trend": [{"week_start": w, **row(c), "sources": dict(week_sources[w]), "rated": len(week_ratings[w]),
+        "trend": [{"week_start": w, **row(trend[w]), "sources": dict(week_sources[w]), "rated": len(week_ratings[w]),
                    "aspects": {a: {"mentions": sum(s.values()), "negative": s["negative"]} for a, s in week_aspects[w].items()},
                    "avg_rating": round(sum(week_ratings[w]) / len(week_ratings[w]), 2) if week_ratings[w] else None}
-                  for w, c in sorted(trend.items())],
+                  for w in _weeks(list(trend))],
         "aspects": sorted(aspect_rows, key=lambda x: x["total"], reverse=True),
         "complaints": phrases,
         "complaint_flow": [{"source": s, "aspect": a, "status": st, "count": n} for (s, a, st), n in flow.items()],
