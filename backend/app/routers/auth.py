@@ -2,7 +2,7 @@ import logging
 import os
 from email.message import EmailMessage
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -93,17 +93,22 @@ def reset_email(user: User) -> EmailMessage:
     return msg
 
 
+def send_reset(msg: EmailMessage) -> None:
+    try:
+        deliver(msg, "reset")
+    except DeliveryError:
+        log.exception("password reset email failed")
+
+
 @router.post("/forgot")
-def forgot_password(body: ForgotIn, db: Session = Depends(get_db)):
+def forgot_password(body: ForgotIn, tasks: BackgroundTasks, db: Session = Depends(get_db)):
     """Luôn trả cùng một câu, có tài khoản hay không: không để người ngoài dò email nào đã đăng ký."""
     email = body.email.strip().lower()
     forgot_limit.hit(email)
     user = db.scalar(select(User).where(User.email == email))
     if user:
-        try:
-            deliver(reset_email(user), "reset")
-        except DeliveryError:
-            log.exception("password reset email failed")
+        # gửi sau khi đã trả lời: chờ SMTP vài giây ở đây thì chỉ cần đo thời gian là biết email nào có tài khoản
+        tasks.add_task(send_reset, reset_email(user))
     return {"ok": True}
 
 

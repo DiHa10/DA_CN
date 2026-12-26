@@ -1,8 +1,9 @@
 import re
+import unicodedata
 from datetime import date, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
 
 from .labels import QUICK_TAG_BY_ID
 from .timeutil import as_utc
@@ -12,8 +13,9 @@ _CONTROL_RE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 
 def strip_control(value):
-    """Thay ký tự điều khiển (hay lẫn vào khi chép từ Word) bằng dấu cách: PostgreSQL không lưu được NUL, Excel không ghi được số còn lại."""
-    return _CONTROL_RE.sub(" ", value) if isinstance(value, str) else value
+    """Gộp dấu tổ hợp thành chữ có dấu dựng sẵn (chữ chép từ web, macOS): "phở" gõ hai kiểu phải tìm ra nhau.
+    Thay ký tự điều khiển (hay lẫn vào khi chép từ Word) bằng dấu cách: PostgreSQL không lưu được NUL, Excel không ghi được số còn lại."""
+    return _CONTROL_RE.sub(" ", unicodedata.normalize("NFC", value)) if isinstance(value, str) else value
 
 
 def normalize_phone(value: str | None) -> str | None:
@@ -28,14 +30,25 @@ def normalize_phone(value: str | None) -> str | None:
     return digits
 
 
+def fits_bcrypt(password: str) -> str:
+    """bcrypt chỉ đọc 72 byte đầu: dài hơn thì phần đuôi bị bỏ qua, gõ sai đuôi vẫn đăng nhập được."""
+    if len(password.encode()) > 72:
+        raise ValueError("Mật khẩu quá dài, hãy đặt tối đa 72 ký tự (chữ có dấu tính là 2 đến 3 ký tự)")
+    return password
+
+
+# chỉ dùng khi đặt mật khẩu mới; đăng nhập và "mật khẩu hiện tại" không kiểm tra để tài khoản cũ vẫn vào được
+NewPassword = Annotated[str, Field(min_length=8, max_length=128), AfterValidator(fits_bcrypt)]
+
+
 class UserCreate(BaseModel):
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=255)
-    password: str = Field(min_length=8, max_length=128)
+    password: NewPassword
 
 
 class PasswordChange(BaseModel):
     current_password: str = Field(max_length=128)
-    new_password: str = Field(min_length=8, max_length=128)
+    new_password: NewPassword
 
 
 class ForgotIn(BaseModel):
@@ -44,7 +57,7 @@ class ForgotIn(BaseModel):
 
 class ResetIn(BaseModel):
     token: str = Field(max_length=1000)
-    password: str = Field(min_length=8, max_length=128)
+    password: NewPassword
 
 
 class Token(BaseModel):
@@ -161,6 +174,10 @@ class ReviewIn(BaseModel):
         if len(self.content) < 2 and not self.quick_tags:
             raise ValueError("Viết vài chữ góp ý hoặc chọn nhanh ít nhất một ô")
         return self
+
+
+class PublicReviewIn(ReviewIn):
+    device: str | None = Field(default=None, max_length=64)  # mã ngẫu nhiên trình duyệt tự giữ
 
 
 class DemoIn(BaseModel):

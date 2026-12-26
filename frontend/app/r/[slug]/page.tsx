@@ -16,6 +16,17 @@ type PublicStore = { name: string; zalo_phone: string | null; quick_tags: QuickT
 
 const formatPhone = (p: string) => p.replace(/^(\d{4})(\d{3})(\d+)$/, "$1 $2 $3");
 
+/** Mã ngẫu nhiên của máy này: nhiều khách chung Wi-Fi có cùng IP, không có mã thì bị tính là một người gửi dồn dập. */
+function deviceId(): string | null {
+  try {
+    const id = localStorage.getItem("device") ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem("device", id);
+    return id;
+  } catch {
+    return null; // trình duyệt chặn lưu trữ: backend tính theo IP
+  }
+}
+
 export default function PublicReviewPage() {
   const { slug } = useParams<{ slug: string }>();
   const [store, setStore] = useState<PublicStore | null>(null);
@@ -58,6 +69,7 @@ export default function PublicReviewPage() {
         author: f.get("author") || null,
         rating: rating || null,
         quick_tags: chosen,
+        device: deviceId(),
       }));
       setDone(true);
     } catch (err) {

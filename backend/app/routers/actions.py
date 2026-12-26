@@ -3,16 +3,16 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..labels import ASPECT_VI
-from ..models import Review, Store, StoreAction, counted
+from ..models import Review, ReviewAnalysis, ReviewAspect, Store, StoreAction, counted
 from ..schemas import ActionIn
 from ..security import manager_store, staff_store
 from ..services.anomaly import z_score
-from ..timeutil import as_utc, vn_date, vn_day_start
+from ..timeutil import vn_date, vn_day_start
 
 router = APIRouter(prefix="/stores/{store_id}/actions", tags=["actions"])
 
@@ -32,19 +32,17 @@ def impact(db: Session, action: StoreAction, now: datetime) -> dict:
     """
     start = vn_day_start(action.day)
     end = min(start + WINDOW, now)
-    rows = db.scalars(select(Review).where(Review.store_id == action.store_id, Review.created_at >= start - WINDOW - HISTORY,
-                                           Review.created_at < end, counted())).all()
-    side = {"history": [0, 0], "before": [0, 0], "after": [0, 0]}  # -> [lượt nhắc, lượt chê]
-    for r in rows:
-        if not r.analysis:
-            continue
-        labels = [r.analysis.sentiment] if action.aspect is None else [a.sentiment for a in r.aspects if a.aspect == action.aspect]
-        t = as_utc(r.created_at)
-        c = side["after" if t >= start else "before" if t >= start - WINDOW else "history"]
-        for s in labels:
-            c[0] += 1
-            c[1] += s == "negative"
-    (hn, hneg), (bn, bneg), (an, aneg) = side["history"], side["before"], side["after"]
+    # đếm trong SQL: trang Tổng quan gọi hàm này cho tới 30 mốc, nạp từng review lên Python thì 5.000 review mất hơn 10 giây
+    label = ReviewAnalysis if action.aspect is None else ReviewAspect
+    before, at = Review.created_at >= start - WINDOW, Review.created_at >= start
+    counts = []
+    for side in (~before, and_(before, ~at), at):  # history, before, after
+        counts += [func.count().filter(side), func.count().filter(side, label.sentiment == "negative")]
+    q = select(*counts).select_from(Review).join(label, label.review_id == Review.id).where(
+        Review.store_id == action.store_id, Review.created_at >= start - WINDOW - HISTORY, Review.created_at < end, counted())
+    if action.aspect is not None:
+        q = q.where(ReviewAspect.aspect == action.aspect)
+    hn, hneg, bn, bneg, an, aneg = db.execute(q).one()
     after_days = max(0, (vn_date(now) - action.day).days)  # mốc mới đặt thì "sau" mới có vài ngày
     enough = bn >= MIN_MENTIONS and an >= MIN_MENTIONS
     z = round(z_score(aneg, an, bneg, bn), 2) if enough else None

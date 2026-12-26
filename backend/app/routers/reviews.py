@@ -1,10 +1,12 @@
 import io
 import re
+import unicodedata
 from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import String, and_, cast, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -53,10 +55,11 @@ def filtered_reviews(
         q = q.where(Review.created_at >= vn_day_start(date_from))
     if date_to:
         q = q.where(Review.created_at < vn_day_start(date_to + timedelta(days=1)))
-    if search and search.strip():
+    search = unicodedata.normalize("NFC", search or "").strip()
+    if search:
         # tìm chữ trong nội dung và trong ô chọn nhanh (cụm từ bị chê ở Tổng quan dẫn sang đây); %, _ người dùng gõ là chữ thường, không phải ký tự đại diện
-        term = search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        tags = [t[0] for t in QUICK_TAGS if search.strip().lower() in t[4]]
+        term = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        tags = [t[0] for t in QUICK_TAGS if search.lower() in t[4]]
         q = q.where(or_(Review.content.ilike(f"%{term}%", escape="\\"),
                         *(cast(Review.quick_tags, String).contains(f'"{t}"', autoescape=True) for t in tags)))
     if complaint:  # review có lời chê: cả review tiêu cực hoặc có khía cạnh bị chê (như khối "Khách hay nhắc khi chê")
@@ -112,7 +115,7 @@ def export_reviews(q=Depends(filtered_reviews), store: Store = Depends(manager_s
                "Xử lý", "Ghi chú xử lý"]
     buf = io.BytesIO()
     pd.DataFrame(rows, columns=columns).to_excel(buf, index=False, sheet_name="Đánh giá")
-    filename = f"danh-gia-{store.slug}-{date.today().isoformat()}.xlsx"
+    filename = f"danh-gia-{store.slug}-{vn_date(utcnow()).isoformat()}.xlsx"
     return Response(
         buf.getvalue(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -138,12 +141,18 @@ def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store = Depe
     if len(raw) > MAX_IMPORT_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "File tối đa 5MB")
     try:
+        # giữ nguyên chữ trong ô: để pandas tự đoán kiểu thì cột số có một ô trống biến 123 thành 123.0, mã đánh giá không còn khớp lần nhập trước
         if (file.filename or "").lower().endswith((".xlsx", ".xls")):
-            df = pd.read_excel(io.BytesIO(raw))
+            df = pd.read_excel(io.BytesIO(raw), dtype=object)
         else:
-            df = pd.read_csv(io.BytesIO(raw), encoding="utf-8-sig")
+            header = raw.split(b"\n", 1)[0]
+            # Excel trên Windows đặt vùng Việt Nam lưu CSV bằng dấu chấm phẩy
+            sep = ";" if b";" in header and b"," not in header else ","
+            df = pd.read_csv(io.BytesIO(raw), encoding="utf-8-sig", dtype=str, sep=sep)
     except Exception:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Không đọc được file CSV/Excel")
+        if raw.startswith(b"\xd0\xcf\x11\xe0"):  # Excel 97-2003, pandas cần thêm thư viện xlrd mới đọc được
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Chưa hỗ trợ file .xls đời cũ: mở bằng Excel rồi lưu lại thành .xlsx")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Không đọc được file: dùng .xlsx, hoặc CSV lưu kiểu UTF-8")
     df.columns = [str(c).strip().lower() for c in df.columns]
     if "content" not in df.columns:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "File thiếu cột 'content'")
@@ -174,13 +183,17 @@ def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int],
             existing.add(ext)
         reviews.append(Review(
             store_id=store.id, content=content, external_id=ext,
-            source=str(_clean(row.get("source")) or "csv")[:20],
+            source=_source(_clean(row.get("source"))),
             rating=int(rating) if not pd.isna(rating) and 1 <= rating <= 5 else None,
             author=str(author)[:200] if author is not None else None,
             created_at=created or datetime.now(timezone.utc),
         ))
     db.add_all(reviews)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # hai lần nhập cùng file chạy song song: lần kia vừa lưu các mã này
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Có lần nhập khác vừa lưu các đánh giá này, hãy thử lại")
     return [r.id for r in reviews], skipped
 
 
@@ -274,6 +287,13 @@ def _excel_safe(text: str) -> str:
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
+def _source(value) -> str:
+    """Mã nguồn ("google") hoặc tên hiện trong file Excel xuất ra ("Google Maps"). Nguồn lạ tính là nhập từ file:
+    biểu đồ "Góp ý đến từ đâu" và bộ lọc Nguồn chỉ biết bốn nguồn này, để nguyên thì review biến mất khỏi đó."""
+    text = str(value or "").strip().lower()
+    return next((key for key, label in SOURCE_VI.items() if text in (key, label.lower())), "csv")
+
+
 def _parse_time(value) -> datetime | None:
     """Ngày giờ trong file nhập. File do quán tự làm ghi kiểu Việt Nam: ngày trước tháng ("07/11/2026" là 7/11),
     giờ không kèm múi giờ là giờ Việt Nam. Chuỗi có múi giờ (Apify: "2026-11-07T05:00:00Z") giữ nguyên."""
@@ -289,7 +309,9 @@ def _parse_time(value) -> datetime | None:
         return None
     if t.tzinfo is None:
         t = t.tz_localize(VN)
-    return t.tz_convert(timezone.utc).to_pydatetime()
+    t = t.tz_convert(timezone.utc).to_pydatetime()
+    # gõ nhầm năm thành tương lai: coi như không có ngày, nếu không review nằm mãi trong "7 ngày qua" và đầu danh sách
+    return t if t <= datetime.now(timezone.utc) + timedelta(days=1) else None
 
 
 def _clean(value):
