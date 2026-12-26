@@ -2,7 +2,7 @@ import re
 from datetime import date, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
 
 from .labels import QUICK_TAG_BY_ID
 from .timeutil import as_utc
@@ -28,14 +28,25 @@ def normalize_phone(value: str | None) -> str | None:
     return digits
 
 
+def fits_bcrypt(password: str) -> str:
+    """bcrypt chỉ đọc 72 byte đầu: dài hơn thì phần đuôi bị bỏ qua, gõ sai đuôi vẫn đăng nhập được."""
+    if len(password.encode()) > 72:
+        raise ValueError("Mật khẩu quá dài, hãy đặt tối đa 72 ký tự (chữ có dấu tính là 2 đến 3 ký tự)")
+    return password
+
+
+# chỉ dùng khi đặt mật khẩu mới; đăng nhập và "mật khẩu hiện tại" không kiểm tra để tài khoản cũ vẫn vào được
+NewPassword = Annotated[str, Field(min_length=8, max_length=128), AfterValidator(fits_bcrypt)]
+
+
 class UserCreate(BaseModel):
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=255)
-    password: str = Field(min_length=8, max_length=128)
+    password: NewPassword
 
 
 class PasswordChange(BaseModel):
     current_password: str = Field(max_length=128)
-    new_password: str = Field(min_length=8, max_length=128)
+    new_password: NewPassword
 
 
 class ForgotIn(BaseModel):
@@ -44,7 +55,7 @@ class ForgotIn(BaseModel):
 
 class ResetIn(BaseModel):
     token: str = Field(max_length=1000)
-    password: str = Field(min_length=8, max_length=128)
+    password: NewPassword
 
 
 class Token(BaseModel):
