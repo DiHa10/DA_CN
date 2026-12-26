@@ -45,6 +45,9 @@ def generate_json(system: str, prompt: str, schema: dict) -> dict:
     except httpx.TimeoutException as e:
         log.warning("Ollama timed out", exc_info=True)
         raise LLMError("AI chạy quá lâu, thử lại sau hoặc với ít dữ liệu hơn") from e
+    except httpx.TransportError as e:  # Ollama tắt giữa lúc đang trả lời
+        log.warning("Ollama connection lost", exc_info=True)
+        raise LLMError("Mất kết nối với AI giữa chừng, thử lại") from e
 
     if r.status_code != 200:
         # người dùng chỉ thấy câu ngắn; nội dung lỗi của Ollama nằm trong log để tra cứu

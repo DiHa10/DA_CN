@@ -1,7 +1,7 @@
 "use client";
 
 import { Wordmark } from "@/components/mark";
-import { errorMessage } from "@/lib/api";
+import { errorMessage, OFFLINE } from "@/lib/api";
 import { shake } from "@/lib/motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,11 +23,11 @@ export default function LoginPage() {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ mode, email: form.get("email"), password: form.get("password") }),
-    });
+    }).catch(() => null);
     setLoading(false);
-    if (!res.ok) {
+    if (!res?.ok) {
       shake(panel.current);
-      return setError(errorMessage(await res.json().catch(() => ({})), res.status));
+      return setError(res ? errorMessage(await res.json().catch(() => ({})), res.status) : OFFLINE);
     }
     router.push(mode === "register" ? "/stores" : "/dashboard");
     router.refresh();

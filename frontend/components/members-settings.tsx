@@ -25,6 +25,7 @@ export function MembersSettings({ store }: { store: Store }) {
     try {
       setMembers(await fn());
       setStatus({ ok: true, text: done });
+      return true;
     } catch (e) {
       setStatus({ ok: false, text: (e as Error).message });
     }
@@ -32,7 +33,7 @@ export function MembersSettings({ store }: { store: Store }) {
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
-    run(() => api<Member[]>(base, json("POST", { email: email.trim(), role })), `Đã thêm ${email.trim()}.`).then(() => setEmail(""));
+    run(() => api<Member[]>(base, json("POST", { email: email.trim(), role })), `Đã thêm ${email.trim()}.`).then((ok) => ok && setEmail("")); // lỗi thì giữ email đã gõ để sửa
   };
 
   return (

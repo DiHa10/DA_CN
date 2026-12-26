@@ -163,7 +163,8 @@ def send_due(now: datetime | None = None) -> int:
                 continue
             try:
                 deliver(build(db, store, now), store.slug)
-            except DeliveryError:
+            except Exception:  # lỗi gì ở một quán cũng không được chặn các quán phía sau
+                db.rollback()
                 log.exception("weekly report for store %s failed", store.id)
                 continue  # để lần kiểm tra sau gửi lại
             store.last_report_week = last_week(now)[2]

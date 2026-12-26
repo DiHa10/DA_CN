@@ -34,10 +34,10 @@ export function NegativeAlertProvider({ children }: { children: React.ReactNode 
   const [latest, setLatest] = useState<Review[]>([]);
   const [seen, setSeen] = useState<number | null>(null);
 
-  const poll = useCallback(async () => {
+  const poll = useCallback(async (alive: () => boolean) => {
     if (!storeId) return;
     const rows = await api<Review[]>(`/stores/${storeId}/reviews?sentiment=negative&hidden=false&limit=50`).catch(() => null);
-    if (!rows) return;
+    if (!rows || !alive()) return; // đã đổi sang quán khác trong lúc chờ
     let mark = readSeen(storeId);
     const top = Math.max(0, ...rows.map((r) => r.id));
     // lần đầu mở: không báo toàn bộ lịch sử là "mới";
@@ -51,9 +51,11 @@ export function NegativeAlertProvider({ children }: { children: React.ReactNode 
   }, [storeId]);
 
   useEffect(() => {
-    poll();
-    const t = setInterval(poll, POLL_MS);
-    return () => clearInterval(t);
+    let on = true;
+    const run = () => poll(() => on);
+    run();
+    const t = setInterval(run, POLL_MS);
+    return () => { on = false; clearInterval(t); };
   }, [poll]);
 
   const newIds = new Set(seen === null ? [] : latest.filter((r) => r.id > seen).map((r) => r.id));

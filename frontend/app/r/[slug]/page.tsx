@@ -19,7 +19,7 @@ const formatPhone = (p: string) => p.replace(/^(\d{4})(\d{3})(\d+)$/, "$1 $2 $3"
 export default function PublicReviewPage() {
   const { slug } = useParams<{ slug: string }>();
   const [store, setStore] = useState<PublicStore | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0); // rê chuột: xem trước số sao trước khi bấm
   const [tags, setTags] = useState<Record<string, string>>({}); // khía cạnh -> mã ô đang chọn
@@ -30,7 +30,7 @@ export default function PublicReviewPage() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    api<PublicStore>(`/public/stores/${slug}`).then(setStore, () => setNotFound(true));
+    api<PublicStore>(`/public/stores/${slug}`).then(setStore, (e) => setLoadError(e.message));
   }, [slug]);
 
   const catalog = store?.quick_tags ?? [];
@@ -76,8 +76,8 @@ export default function PublicReviewPage() {
   return (
     <main className="min-h-screen bg-ground">
       <div className="mx-auto max-w-md px-5 py-10 sm:py-16">
-        {notFound ? (
-          <p>Không tìm thấy cửa hàng. Bạn kiểm tra lại mã QR giúp quán nhé.</p>
+        {loadError ? (
+          <p role="alert">{loadError}. Bạn quét lại mã QR giúp quán nhé.</p>
         ) : !store ? (
           <p className="text-muted">Đang tải…</p>
         ) : done ? (

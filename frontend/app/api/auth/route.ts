@@ -5,17 +5,19 @@ const BACKEND = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 // POST {mode: "login" | "register", email, password} -> lưu JWT vào cookie httpOnly
 export async function POST(req: NextRequest) {
   const { mode, email, password } = await req.json();
-  const res =
+  const res = await (
     mode === "register"
-      ? await fetch(`${BACKEND}/auth/register`, {
+      ? fetch(`${BACKEND}/auth/register`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ email, password }),
         })
-      : await fetch(`${BACKEND}/auth/login`, {
+      : fetch(`${BACKEND}/auth/login`, {
           method: "POST",
           body: new URLSearchParams({ username: email ?? "", password: password ?? "" }),
-        });
+        })
+  ).catch(() => null);
+  if (!res) return NextResponse.json({ detail: "Máy chủ chưa sẵn sàng, thử lại sau ít phút" }, { status: 502 });
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) return NextResponse.json(data, { status: res.status });

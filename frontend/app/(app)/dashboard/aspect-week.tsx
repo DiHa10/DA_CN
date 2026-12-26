@@ -64,7 +64,7 @@ export function AspectWeekChart({ data }: { data: Summary }) {
   const open = (p: { data?: unknown; value?: unknown }) => {
     const [x, y] = ((p.data as { value?: number[] })?.value ?? (p.value as number[]));
     const w = weeks[x].start;
-    router.push(`/reviews?aspect=${aspects[y]}&sentiment=negative&date_from=${w}&date_to=${addDays(w, 6)}`);
+    router.push(`/reviews?aspect=${aspects[y]}&sentiment=negative&hidden=false&date_from=${w}&date_to=${addDays(w, 6)}`);
   };
   const summary = `Tỉ lệ chê theo khía cạnh và tuần, ${weeks.length} tuần gần nhất${worst ? `; nặng nhất ${names[worst.y]} tuần ${labels[worst.x]}, ${worst.pct}%` : ""}`;
 

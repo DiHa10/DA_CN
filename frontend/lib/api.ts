@@ -101,8 +101,10 @@ export type Insight = {
   };
 };
 
+export const OFFLINE = "Không kết nối được máy chủ, kiểm tra mạng rồi thử lại";
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/backend${path}`, init);
+  const res = await fetch(`/api/backend${path}`, init).catch(() => { throw new Error(OFFLINE); });
   if (res.status === 401 && !path.startsWith("/public")) {
     window.location.href = "/login";
     throw new Error("Phiên đăng nhập đã hết hạn");
@@ -111,11 +113,19 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+const FIELD: Record<string, string> = {
+  email: "Email", report_email: "Email", password: "Mật khẩu", new_password: "Mật khẩu mới", name: "Tên", slug: "Đường dẫn",
+  content: "Nội dung", author: "Tên khách", note: "Ghi chú", day: "Ngày", date_from: "Ngày bắt đầu", date_to: "Ngày kết thúc",
+};
+
 export function errorMessage(body: { detail?: unknown }, status: number): string {
   const d = body.detail;
   if (typeof d === "string") return d;
   // lỗi validate của FastAPI: [{loc, msg}, ...]
-  if (Array.isArray(d) && d[0]?.msg) return `${d[0].loc?.at(-1) ?? ""}: ${d[0].msg}`;
+  if (Array.isArray(d) && d[0]?.msg) {
+    const [own, field] = [String(d[0].msg).split("Value error, ")[1], d[0].loc?.at(-1)]; // own: câu tiếng Việt backend tự viết
+    return own ?? `${FIELD[field] ?? field} chưa hợp lệ`;
+  }
   return `Lỗi ${status}`;
 }
 

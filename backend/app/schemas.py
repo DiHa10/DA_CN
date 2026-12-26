@@ -1,7 +1,8 @@
 import re
 from datetime import date, datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
 
 from .labels import QUICK_TAG_BY_ID
 from .timeutil import as_utc
@@ -52,7 +53,7 @@ class Token(BaseModel):
 
 
 class StoreIn(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     slug: str = Field(pattern=r"^[a-z0-9-]{3,100}$")
 
 
@@ -104,9 +105,9 @@ class StatusIn(BaseModel):
 
 
 class ActionIn(BaseModel):
-    day: date
+    day: date = Field(ge=date(2000, 1, 1))  # ô ngày gõ dở cho ra năm 0002; ngày quá xa làm tính trước/sau bị tràn
     aspect: str | None = None  # None = tổng thể
-    note: str = Field(min_length=2, max_length=300)
+    note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=300)]
 
 
 class ReplyDraft(BaseModel):

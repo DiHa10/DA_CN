@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, UploadFile, status
-from sqlalchemy import String, cast, or_, select
+from sqlalchemy import String, and_, cast, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -78,8 +78,13 @@ def filtered_reviews(
 
 
 @router.get("", response_model=list[ReviewOut])
-def list_reviews(q=Depends(filtered_reviews), db: Session = Depends(get_db),
-                 limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+def list_reviews(q=Depends(filtered_reviews), store: Store = Depends(staff_store), db: Session = Depends(get_db),
+                 limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), before: int | None = None):
+    """before: id của dòng cuối đang hiện, để tải tiếp. Dùng offset thì xử lý xong vài lời chê (rời bộ lọc "Chưa xong")
+    là các dòng sau dồn lên và bị bỏ sót."""
+    if before is not None:
+        last = _owned_review(before, store, db)
+        q = q.where(or_(Review.created_at < last.created_at, and_(Review.created_at == last.created_at, Review.id < last.id)))
     return db.scalars(q.limit(limit).offset(offset)).all()
 
 
@@ -158,7 +163,7 @@ def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int],
     for row in rows:
         content = str(_clean(row.get("content")) or "").strip()[:2000]  # ô trống pandas đọc thành NaN, str ra "nan"
         ext = _clean(row.get("external_id"))
-        ext = str(ext) if ext is not None else None
+        ext = str(ext)[:200] if ext is not None else None
         if len(content) < 2 or (ext and ext in existing):
             skipped += 1
             continue

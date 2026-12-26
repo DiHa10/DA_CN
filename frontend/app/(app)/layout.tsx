@@ -220,7 +220,11 @@ function BottomNav() {
 // Các trang cần cửa hàng thì nhắc tạo cửa hàng trước
 function StoreGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { stores } = useStores();
+  const { stores, error } = useStores();
+  if (!stores && error) return (
+    <p role="alert">Không tải được danh sách quán: {error}.{" "}
+      <button onClick={() => location.reload()} className="tap cursor-pointer font-medium text-accent hover:underline">Tải lại trang</button></p>
+  );
   if (pathname.startsWith("/stores")) return children;
   if (!stores) return <p className="text-muted">Đang tải…</p>;
   if (!stores.length)

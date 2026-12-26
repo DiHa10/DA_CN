@@ -80,7 +80,7 @@ def create_action(body: ActionIn, store: Store = Depends(manager_store), db: Ses
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Không có khía cạnh này")
     if body.day > vn_date(now):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Ngày áp dụng không được ở tương lai")
-    action = StoreAction(store_id=store.id, day=body.day, aspect=body.aspect, note=body.note.strip())
+    action = StoreAction(store_id=store.id, day=body.day, aspect=body.aspect, note=body.note)
     db.add(action)
     db.commit()
     return out(db, action, now)

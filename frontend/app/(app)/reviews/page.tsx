@@ -39,20 +39,29 @@ function Reviews() {
   const query = params.toString();
   const sentiment = params.get("sentiment") ?? "";
 
-  async function fetchPage(offset: number) {
+  const list = useRef(0); // mỗi lần đổi quán hoặc bộ lọc là một danh sách mới: bỏ kết quả của danh sách cũ về muộn
+
+  async function fetchPage(before?: number) {
+    const req = before ? list.current : ++list.current;
     const q = new URLSearchParams(query);
     q.set("limit", String(PAGE));
-    q.set("offset", String(offset));
-    const page = await api<Review[]>(`/stores/${store!.id}/reviews?${q}`);
-    setHasMore(page.length === PAGE);
-    return page;
+    if (before) q.set("before", String(before));
+    try {
+      const page = await api<Review[]>(`/stores/${store!.id}/reviews?${q}`);
+      if (req !== list.current) return;
+      setHasMore(page.length === PAGE);
+      // bấm đúp "Tải thêm": lần sau thấy dòng cuối đã khác thì bỏ, không thêm trùng
+      setReviews((cur) => (!before || !cur ? page : cur[cur.length - 1].id === before ? [...cur, ...page] : cur));
+    } catch (e) {
+      if (req === list.current) setError((e as Error).message);
+    }
   }
 
   useEffect(() => {
     if (!store) return;
     setReviews(null);
     setError("");
-    fetchPage(0).then(setReviews, (e) => setError(e.message));
+    fetchPage();
     // theo id: danh sách quán tải lại tạo object mới, không được xóa danh sách đang xem
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store?.id, query]);
@@ -71,7 +80,7 @@ function Reviews() {
     markSeen();
   }, [sentiment, reviews, newIds, markSeen]);
 
-  const replace = (saved: Review) => setReviews((list) => list && list.map((x) => (x.id === saved.id ? saved : x)));
+  const replace = (saved: Review) => setReviews((cur) => cur && cur.map((x) => (x.id === saved.id ? saved : x)));
 
   async function toggleHidden(r: Review) {
     try {
@@ -220,7 +229,7 @@ function Reviews() {
 
       {hasMore && reviews && (
         <div className="mt-4 border-t border-rule pt-4 text-center">
-          <button className="btn" onClick={() => fetchPage(reviews.length).then((p) => setReviews([...reviews, ...p]), (e) => setError(e.message))}>
+          <button className="btn" onClick={() => fetchPage(reviews[reviews.length - 1].id)}>
             Tải thêm 50 đánh giá
           </button>
         </div>

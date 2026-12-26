@@ -36,7 +36,7 @@ export function GoogleImport({ storeId, storeName }: { storeId: number; storeNam
   }, [base]);
 
   // còn chạy thì hỏi định kỳ; rời trang rồi quay lại vẫn tiếp tục vì trạng thái nằm ở backend
-  const runningId = job?.status === "running" ? job.id : null;
+  const runningId = job?.status === "running" || job?.status === "importing" ? job.id : null;
   useEffect(() => {
     if (runningId === null) return;
     const t = setInterval(() => { api<Job>(`${base}/${runningId}`).then(setJob, () => {}); }, POLL_MS);

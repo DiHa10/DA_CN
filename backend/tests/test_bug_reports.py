@@ -1,4 +1,5 @@
-"""Các lỗi An báo ngày 26/12/2026 (TC-01, 02, 04 đến 08). TC-03 nằm ở giao diện, đã sửa trong frontend/lib/clipboard.ts."""
+"""Các lỗi An báo ngày 26/12/2026 (TC-01, 02, 04 đến 08) và các lỗi tìm thêm cùng ngày.
+TC-03 nằm ở giao diện, đã sửa trong frontend/lib/clipboard.ts."""
 
 import inspect
 import io
@@ -6,6 +7,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import openpyxl
 import pytest
 import underthesea
@@ -17,7 +19,7 @@ from app.db import SessionLocal, engine
 from app.main import app
 from app.models import Review, ScrapeJob, Store, StoreMember, User
 from app.routers import google_import, reviews
-from app.services import apify, nlp
+from app.services import apify, llm, nlp, weekly_report
 
 
 def setup(client):
@@ -153,3 +155,91 @@ def test_file_import_runs_outside_the_event_loop():
 def test_bad_paging_is_rejected(client, params):
     h, _, base = setup(client)
     assert client.get(base, params=params, headers=h).status_code == 422
+
+
+# ---- tìm thêm khi bắn dữ liệu xấu vào mọi API ----
+
+BIG = 10**20
+
+
+@pytest.mark.parametrize("method, path, kwargs", [
+    ("GET", f"/stores/{BIG}/dashboard", {}),
+    ("PUT", "/stores/{sid}/reviews/%s/reply" % BIG, {"json": {"reply_text": "x"}}),
+    ("GET", "/stores/{sid}/reviews", {"params": {"offset": BIG}}),
+    ("GET", "/stores/{sid}/reviews", {"params": {"date_from": "0001-01-01"}}),
+    ("GET", "/stores/{sid}/reviews", {"params": {"date_to": "9999-12-31"}}),
+])
+def test_values_the_database_cannot_hold_are_422(client, method, path, kwargs):
+    h, sid, _ = setup(client)
+    r = client.request(method, path.replace("{sid}", str(sid)), headers=h, **kwargs)
+    assert (r.status_code, r.json()["detail"]) == (422, "Dữ liệu gửi lên không hợp lệ")
+
+
+@pytest.mark.skipif(engine.dialect.name != "postgresql", reason="SQLite lưu được ký tự NUL")
+def test_nul_outside_reviews_is_422(client):
+    h, sid, base = setup(client)
+    assert client.get(base, params={"q": "a\0b"}, headers=h).status_code == 422
+    assert client.post("/auth/login", data={"username": "a\0b", "password": "x"}).status_code == 422
+    assert client.post("/stores", json={"name": "a\0b", "slug": "quan-nul"}, headers=h).status_code == 422
+
+
+def test_action_day_far_in_the_past_cannot_break_the_list(client):
+    h, sid, _ = setup(client)
+    url = f"/stores/{sid}/actions"
+    assert client.post(url, json={"day": "0001-01-01", "note": "gõ nhầm năm"}, headers=h).status_code == 422
+    assert client.get(url, headers=h).json() == []
+
+
+def test_names_and_notes_cannot_be_only_spaces(client):
+    h, sid, _ = setup(client)
+    assert client.post("/stores", json={"name": "   ", "slug": "quan-trong"}, headers=h).status_code == 422
+    assert client.post(f"/stores/{sid}/actions", json={"day": "2026-12-01", "note": "    "}, headers=h).status_code == 422
+    assert client.post("/stores", json={"name": " Phở ", "slug": "quan-pho"}, headers=h).json()["name"] == "Phở"
+
+
+def test_very_long_external_id_still_imports_and_dedups(client):
+    h, _, base = setup(client)
+    csv = f"content,external_id\nMón ngon,{'x' * 300}\n".encode()
+    for expected in ({"imported": 1, "skipped": 0}, {"imported": 0, "skipped": 1}):
+        assert client.post(f"{base}/import", files={"file": ("r.csv", csv)}, headers=h).json() == expected
+
+
+def test_loading_more_skips_nothing_after_handling_complaints(client):
+    h, _, base = setup(client)
+    # nhiều dòng cùng giờ: phải so cả id
+    rows = "".join(f"Bàn {i} phục vụ chậm quá,2026-12-0{1 + i // 5}\n" for i in range(15))
+    client.post(f"{base}/import", files={"file": ("r.csv", f"content,created_at\n{rows}".encode())}, headers=h)
+    q = {"complaint": True, "status": "open", "limit": 4}
+    page = client.get(base, params=q, headers=h).json()
+    seen = [r["id"] for r in page]
+    for r in page[:3]:
+        client.put(f"{base}/{r['id']}/status", json={"status": "done"}, headers=h)
+    for _ in range(5):  # 11 dòng còn lại, mỗi trang 4: 3 trang là hết
+        seen += [r["id"] for r in client.get(base, params={**q, "before": seen[-1]}, headers=h).json()]
+    assert len(seen) == len(set(seen)) == 15
+
+
+def test_ai_connection_lost_midway_is_explained(monkeypatch):
+    def drop(request):
+        raise httpx.ReadError("connection reset", request=request)
+
+    monkeypatch.setattr(llm, "_client", httpx.Client(base_url=llm.OLLAMA_URL, transport=httpx.MockTransport(drop)))
+    with pytest.raises(llm.LLMError, match="Mất kết nối"):
+        llm.generate_json("s", "p", {})
+
+
+def test_one_store_failing_does_not_block_other_weekly_reports(client, monkeypatch):
+    h, first, _ = setup(client)
+    second = client.post("/stores", json={"name": "Quán hai", "slug": "quan-hai"}, headers=h).json()["id"]
+    for sid in (first, second):
+        client.put(f"/stores/{sid}/report-settings", json={"report_email": "chu@example.test", "weekly_report": True}, headers=h)
+    sent = []
+
+    def deliver(message, slug):
+        if not sent and slug != "quan-hai":
+            raise ValueError("lỗi lạ")
+        sent.append(slug)
+
+    monkeypatch.setattr(weekly_report, "deliver", deliver)
+    monkeypatch.setattr(weekly_report, "is_due", lambda store, now: True)
+    assert weekly_report.send_due() == 1 and sent == ["quan-hai"]

@@ -63,6 +63,7 @@ export default function DashboardPage() {
       setData(s); setRecent(r); setAnomalies(a); setActions(act);
     }, (e) => req === latest.current && setError(e.message));
   }, [storeId, range]);
+  useEffect(() => setData(null), [storeId]); // đổi quán: không để số của quán cũ nằm dưới tên quán mới
   useEffect(load, [load]);
   const rangeLabel = RANGES.find(([k]) => k === range)![1];
 
@@ -136,7 +137,7 @@ export default function DashboardPage() {
             <TimeHeatmap data={data.by_time} />
           </div>
           <div className="space-y-6">
-            {store && <InsightsPanel storeId={store.id} canRegenerate={can(store, "manager")} days={range === "all" ? null : Number(range)} />}
+            {store && <InsightsPanel key={store.id} storeId={store.id} canRegenerate={can(store, "manager")} days={range === "all" ? null : Number(range)} />}
             <ComplaintChart items={data.complaints} since={data.since} />
             <OpenComplaints reviews={recent} count={data.open_complaints} since={data.since} />
           </div>
@@ -159,7 +160,7 @@ function TodoCard({ anomalies, data }: { anomalies: Anomalies; data: Summary }) 
         {a.aspect ? <><b className="font-medium">{ASPECT_LABEL[a.aspect] ?? a.aspect}</b> bị chê</> : <b className="font-medium">Tỉ lệ tiêu cực</b>}
         {" "}{pct0(a.rate)} trong 7 ngày qua ({a.negative}/{a.mentions}), 8 tuần trước chỉ {pct0(a.baseline_rate)}
       </>,
-      href: `/reviews?sentiment=negative&date_from=${anomalies.since}${a.aspect ? `&aspect=${a.aspect}` : ""}`,
+      href: `/reviews?sentiment=negative&hidden=false&date_from=${anomalies.since}${a.aspect ? `&aspect=${a.aspect}` : ""}`,
       action: "Xem đánh giá",
     });
   }
@@ -220,7 +221,7 @@ function OpenComplaints({ reviews, count, since }: { reviews: Review[] | null; c
               <li key={r.id} className="border-t border-rule px-4 py-3 first:border-t-0">
                 <p className="line-clamp-2">
                   {newIds.has(r.id) && <span className="sign mr-2">Mới</span>}
-                  <span className="hand">{r.content}</span>
+                  <span className="hand">{[r.content, r.quick_tag_labels.join(", ")].filter(Boolean).join(". ")}</span>
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   {formatDate(r.created_at)} · {SOURCE_LABEL[r.source] ?? r.source}

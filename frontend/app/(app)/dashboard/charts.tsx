@@ -210,7 +210,7 @@ export function AspectChart({ aspects, since }: { aspects: AspectRow[]; since: s
           label={aspects.map((a) => `${ASPECT_LABEL[a.aspect] ?? a.aspect}: chê ${formatPct(a.negative, a.total)}, khen ${formatPct(a.positive, a.total)}`).join("; ")}
           onClick={(e) => {
             const sentiment = e.seriesName === "Khen" ? "positive" : e.seriesName === "Chê" ? "negative" : "neutral";
-            router.push(`/reviews?aspect=${aspects[e.dataIndex].aspect}&sentiment=${sentiment}${since ? `&date_from=${since}` : ""}`);
+            router.push(`/reviews?aspect=${aspects[e.dataIndex].aspect}&sentiment=${sentiment}&hidden=false${since ? `&date_from=${since}` : ""}`);
           }} />
       )}
       {quotes.length > 0 && (

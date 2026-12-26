@@ -1,9 +1,12 @@
+import logging
 import os
 import threading
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 
 from .migrate import migrate
 from .routers import actions, auth, dashboard, google_import, insights, public, reviews, stores
@@ -41,6 +44,14 @@ app.add_middleware(
 for r in (auth, stores, reviews, public, dashboard, insights, actions, google_import):
     app.include_router(r.router)
 app.include_router(public.demo)
+
+
+@app.exception_handler(DataError)
+@app.exception_handler(OverflowError)
+def bad_value(request: Request, exc: Exception):
+    """Giá trị đúng kiểu nhưng database không chứa nổi (id quá lớn, ký tự NUL, ngày ngoài khoảng): lỗi của người gửi, không phải 500."""
+    logging.getLogger(__name__).warning("bad value at %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse({"detail": "Dữ liệu gửi lên không hợp lệ"}, status_code=422)
 
 
 @app.get("/health")

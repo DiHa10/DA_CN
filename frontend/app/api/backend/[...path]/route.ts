@@ -20,7 +20,8 @@ async function proxy(req: NextRequest, { params }: { params: Promise<{ path: str
     headers,
     body: ["GET", "HEAD"].includes(req.method) ? undefined : await req.arrayBuffer(),
     cache: "no-store",
-  });
+  }).catch(() => null);
+  if (!res) return Response.json({ detail: "Máy chủ chưa sẵn sàng, thử lại sau ít phút" }, { status: 502 });
   const out = new Headers({ "content-type": res.headers.get("content-type") ?? "application/json" });
   const disposition = res.headers.get("content-disposition"); // file Excel tải về
   if (disposition) out.set("content-disposition", disposition);
