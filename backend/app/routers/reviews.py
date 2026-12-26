@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 import pandas as pd
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import String, and_, cast, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -186,7 +187,11 @@ def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int],
             created_at=created or datetime.now(timezone.utc),
         ))
     db.add_all(reviews)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # hai lần nhập cùng file chạy song song: lần kia vừa lưu các mã này
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Có lần nhập khác vừa lưu các đánh giá này, hãy thử lại")
     return [r.id for r in reviews], skipped
 
 

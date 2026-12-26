@@ -81,3 +81,20 @@ def test_future_date_is_treated_as_missing(shop):
     days = {r["content"]: datetime.fromisoformat(r["created_at"]) for r in shop.rows()}
     assert days["Phở ngon"] <= datetime.now(timezone.utc)
     assert days["Bún ngon"].date().isoformat() == "2026-01-04"  # 00:00 giờ VN
+
+
+def test_same_file_imported_twice_at_once(shop, monkeypatch):
+    """Hai yêu cầu cùng đọc danh sách mã đã có trước khi bên kia lưu: trước đây bên lưu sau nhận lỗi 500."""
+    rows = [{"content": "Phở ngon", "external_id": "g1"}]
+    with SessionLocal() as first, SessionLocal() as second:
+        add_all = second.add_all
+
+        def other_request_saves_first(items):
+            reviews_router.import_rows(first, first.get(Store, shop.id), rows)
+            add_all(items)
+
+        monkeypatch.setattr(second, "add_all", other_request_saves_first)
+        with pytest.raises(HTTPException) as e:
+            reviews_router.import_rows(second, second.get(Store, shop.id), rows)
+        assert e.value.status_code == 409
+        assert second.query(Review).count() == 1
