@@ -1,8 +1,12 @@
 from datetime import datetime, timezone
 from email.message import EmailMessage
 
+from fastapi import BackgroundTasks
+
 from app.db import SessionLocal
 from app.models import Review, ReviewAnalysis, Store
+from app.routers import auth
+from app.schemas import ForgotIn
 from app.services import weekly_report
 from tests.conftest import auth_headers
 
@@ -28,3 +32,16 @@ def test_two_emails_in_the_same_second_are_both_kept(monkeypatch, tmp_path):
     for _ in range(3):
         weekly_report.deliver(EmailMessage(), "reset")
     assert len(list(tmp_path.glob("*-reset-*.eml"))) == 3
+
+
+def test_forgot_answers_before_sending(client, monkeypatch):
+    """Chờ gửi xong mới trả lời thì email có tài khoản trả lời chậm hơn hẳn email không có: lộ ai đã đăng ký."""
+    auth_headers(client, "co@test.vn")
+    sent = []
+    monkeypatch.setattr(auth, "deliver", lambda msg, slug: sent.append(msg["To"]))
+    tasks = BackgroundTasks()
+    with SessionLocal() as db:
+        assert auth.forgot_password(ForgotIn(email="co@test.vn"), tasks, db) == {"ok": True}
+    assert sent == [] and len(tasks.tasks) == 1
+    client.post("/auth/forgot", json={"email": "co@test.vn"})
+    assert sent == ["co@test.vn"]
