@@ -147,7 +147,9 @@ def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store = Depe
             sep = ";" if b";" in header and b"," not in header else ","
             df = pd.read_csv(io.BytesIO(raw), encoding="utf-8-sig", dtype=str, sep=sep)
     except Exception:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Không đọc được file CSV/Excel")
+        if raw.startswith(b"\xd0\xcf\x11\xe0"):  # Excel 97-2003, pandas cần thêm thư viện xlrd mới đọc được
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Chưa hỗ trợ file .xls đời cũ: mở bằng Excel rồi lưu lại thành .xlsx")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Không đọc được file: dùng .xlsx, hoặc CSV lưu kiểu UTF-8")
     df.columns = [str(c).strip().lower() for c in df.columns]
     if "content" not in df.columns:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "File thiếu cột 'content'")

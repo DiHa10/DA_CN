@@ -57,3 +57,13 @@ def test_semicolon_csv_from_vietnamese_excel(shop):
 def test_comma_csv_may_contain_semicolons(shop):
     assert shop.upload('content,rating\n"Phở ngon; giá ổn",4\n').status_code == 201
     assert shop.rows()[0]["content"] == "Phở ngon; giá ổn"
+
+
+def test_old_xls_says_what_to_do(shop):
+    r = shop.upload(bytes.fromhex("d0cf11e0a1b11ae1") + b"\0" * 600, "r.xls")
+    assert r.status_code == 400 and ".xlsx" in r.json()["detail"]
+
+
+def test_csv_in_another_encoding_says_what_to_do(shop):
+    r = shop.upload("content\nCà phê ngon\n".encode("cp1252"))
+    assert r.status_code == 400 and "UTF-8" in r.json()["detail"]
