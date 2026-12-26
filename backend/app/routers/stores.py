@@ -133,6 +133,8 @@ def _members(db: Session, store_id: int) -> list[MemberOut]:
 
 def _keep_an_owner(db: Session, store_id: int, user_id: int) -> None:
     """Chặn bỏ/hạ owner cuối cùng: quán không còn ai quản lý, cũng không ai xóa được."""
+    # khóa dòng của quán tới khi commit: hai chủ quán bỏ nhau cùng lúc thì yêu cầu sau phải đợi rồi mới đếm (SQLite bỏ qua khóa này)
+    db.execute(select(Store.id).where(Store.id == store_id).with_for_update())
     owners = db.scalars(select(StoreMember.user_id).where(StoreMember.store_id == store_id,
                                                           StoreMember.role == "owner")).all()
     if owners == [user_id]:
