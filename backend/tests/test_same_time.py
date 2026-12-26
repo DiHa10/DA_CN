@@ -8,8 +8,10 @@ from conftest import auth_headers
 from fastapi import HTTPException
 from sqlalchemy import event
 
-from app.db import engine
+from app.db import SessionLocal, engine
+from app.models import ScrapeJob
 from app.ratelimit import SlidingWindow
+from app.services import apify
 
 
 @pytest.fixture
@@ -79,3 +81,34 @@ def test_two_people_fix_the_same_label(shop):
     assert codes == [200, 200]
     aspects = client.get(f"{base}/reviews", headers=headers).json()[0]["aspects"]
     assert [a["aspect"] for a in aspects].count("price") == 1
+
+
+def test_slow_poll_does_not_undo_the_import(shop, monkeypatch):
+    """Tab thứ nhất còn đang chờ Apify thì tab thứ hai đã nhập xong: tab thứ nhất không được đưa về "ready"."""
+    client, headers, store_id, base = shop
+    items = [{"title": "Quán", "placeId": "p", "text": f"Phở ngon {i}", "stars": 5, "reviewId": f"r{i}",
+              "publishedAtDate": "2026-01-05T00:00:00Z"} for i in range(3)]
+    with SessionLocal() as db:
+        job = ScrapeJob(store_id=store_id, url="u", max_reviews=10, run_id="r", dataset_id="d")
+        db.add(job)
+        db.commit()
+        url = f"{base}/google-import/{job.id}"
+    waiting, release, calls = threading.Event(), threading.Event(), []
+
+    def reviews(dataset_id):
+        calls.append(1)
+        if len(calls) == 1:
+            waiting.set()
+            release.wait(10)
+        return items
+
+    monkeypatch.setattr(apify, "run_status", lambda run_id: "SUCCEEDED")
+    monkeypatch.setattr(apify, "reviews", reviews)
+    slow = threading.Thread(target=lambda: client.get(url, headers=headers))
+    slow.start()
+    assert waiting.wait(5)
+    assert client.get(url, headers=headers).json()["status"] == "ready"
+    assert client.post(f"{url}/confirm", headers=headers).json()["imported"] == 3
+    release.set()
+    slow.join()
+    assert client.get(url, headers=headers).json()["status"] == "imported"
