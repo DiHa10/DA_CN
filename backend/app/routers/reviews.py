@@ -113,7 +113,7 @@ def export_reviews(q=Depends(filtered_reviews), store: Store = Depends(manager_s
                "Xử lý", "Ghi chú xử lý"]
     buf = io.BytesIO()
     pd.DataFrame(rows, columns=columns).to_excel(buf, index=False, sheet_name="Đánh giá")
-    filename = f"danh-gia-{store.slug}-{date.today().isoformat()}.xlsx"
+    filename = f"danh-gia-{store.slug}-{vn_date(utcnow()).isoformat()}.xlsx"
     return Response(
         buf.getvalue(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

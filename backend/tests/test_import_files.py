@@ -98,3 +98,9 @@ def test_same_file_imported_twice_at_once(shop, monkeypatch):
             reviews_router.import_rows(second, second.get(Store, shop.id), rows)
         assert e.value.status_code == 409
         assert second.query(Review).count() == 1
+
+
+def test_export_filename_uses_vietnam_date(shop, monkeypatch):
+    # 02:00 sáng 5/11 ở Việt Nam, máy chủ chạy giờ UTC vẫn là 4/11
+    monkeypatch.setattr(reviews_router, "utcnow", lambda: datetime(2026, 11, 4, 19, tzinfo=timezone.utc))
+    assert "2026-11-05.xlsx" in shop.get("/reviews/export.xlsx").headers["content-disposition"]
