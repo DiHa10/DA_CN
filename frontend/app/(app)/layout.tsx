@@ -100,7 +100,7 @@ function Sidebar() {
           );
         })}
       </nav>
-      {store && <WeekStats storeId={store.id} />}
+      {store && <WeekStats key={store.id} storeId={store.id} />}
       <div className="mt-auto flex flex-col gap-0.5 pt-3 pb-1">
         {store && (
           <a href={`/r/${store.slug}`} target="_blank" rel="noreferrer" className={SUB_LINK}>
