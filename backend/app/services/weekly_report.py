@@ -6,6 +6,7 @@ Không đặt SMTP_HOST thì email được ghi ra backend/outbox/*.eml để xe
 
 import logging
 import os
+import secrets
 import smtplib
 import threading
 import time
@@ -140,7 +141,7 @@ def deliver(msg: EmailMessage, slug: str) -> str:
     host = os.getenv("SMTP_HOST")
     if not host:
         OUTBOX.mkdir(exist_ok=True)
-        path = OUTBOX / f"{datetime.now():%Y%m%d-%H%M%S}-{slug}.eml"
+        path = OUTBOX / f"{datetime.now():%Y%m%d-%H%M%S}-{slug}-{secrets.token_hex(3)}.eml"  # hai email cùng giây không đè nhau
         path.write_bytes(bytes(msg))
         return f"Chưa cấu hình SMTP: đã lưu email vào backend/outbox/{path.name}"
     try:

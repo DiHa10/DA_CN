@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from email.message import EmailMessage
 
 from app.db import SessionLocal
 from app.models import Review, ReviewAnalysis, Store
@@ -20,3 +21,10 @@ def test_weekly_rate_ignores_reviews_not_analysed_yet(client):
         mail = weekly_report.build(db, store, datetime(2026, 10, 26, 2, tzinfo=timezone.utc))
     text = mail.get_body(("plain",)).get_content()
     assert "Đánh giá mới: 4" in text and "Tỉ lệ tiêu cực: 100,0%" in text
+
+
+def test_two_emails_in_the_same_second_are_both_kept(monkeypatch, tmp_path):
+    monkeypatch.setattr(weekly_report, "OUTBOX", tmp_path)
+    for _ in range(3):
+        weekly_report.deliver(EmailMessage(), "reset")
+    assert len(list(tmp_path.glob("*-reset-*.eml"))) == 3
