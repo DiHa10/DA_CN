@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from datetime import date, datetime
 from typing import Annotated
 
@@ -12,8 +13,9 @@ _CONTROL_RE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 
 def strip_control(value):
-    """Thay ký tự điều khiển (hay lẫn vào khi chép từ Word) bằng dấu cách: PostgreSQL không lưu được NUL, Excel không ghi được số còn lại."""
-    return _CONTROL_RE.sub(" ", value) if isinstance(value, str) else value
+    """Gộp dấu tổ hợp thành chữ có dấu dựng sẵn (chữ chép từ web, macOS): "phở" gõ hai kiểu phải tìm ra nhau.
+    Thay ký tự điều khiển (hay lẫn vào khi chép từ Word) bằng dấu cách: PostgreSQL không lưu được NUL, Excel không ghi được số còn lại."""
+    return _CONTROL_RE.sub(" ", unicodedata.normalize("NFC", value)) if isinstance(value, str) else value
 
 
 def normalize_phone(value: str | None) -> str | None:
