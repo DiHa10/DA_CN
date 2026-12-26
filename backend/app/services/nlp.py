@@ -128,6 +128,9 @@ def normalize(text: str) -> str:
     text = unicodedata.normalize("NFC", text).lower()  # dấu tổ hợp (NFD, hay gặp khi chép từ web) phải khớp từ điển
     text = re.sub(r"https?://\S+", " ", text)
     text = re.sub(r"(\w)\1{2,}", r"\1", text)  # "ngonnnn" -> "ngon"
+    # "40 k" là giá tiền, không phải "không": để rời thì "tô phở 40 k ngon" thành "không ngon".
+    # Từ hai chữ số trở lên; "lần 2 k ngon" vẫn hiểu là "không ngon"
+    text = re.sub(r"(\d{2})\s+k\b", r"\1k", text)
     return " ".join(TEENCODE.get(w, w) for w in re.findall(r"\w+|[^\w\s]", text))
 
 
