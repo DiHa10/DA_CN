@@ -8,14 +8,16 @@ from ..db import get_db
 from ..labels import QUICK_TAGS
 from ..models import Review, Store
 from ..ratelimit import SlidingWindow
-from ..schemas import DemoIn, PublicStore, ReviewIn
+from ..schemas import DemoIn, PublicReviewIn, PublicStore
 from ..services import spam
 from ..services.analysis import analyze_reviews
 from ..services.nlp import about_store, analyze_batch
 
 router = APIRouter(prefix="/public/stores", tags=["public"])
 
-per_ip = SlidingWindow(5, 60, "Gửi quá nhiều, thử lại sau 1 phút")
+per_device = SlidingWindow(5, 60, "Gửi quá nhiều, thử lại sau 1 phút")
+# khách dùng chung Wi-Fi của quán ra internet bằng một IP: trần theo IP phải đủ cho nhiều người
+per_ip = SlidingWindow(20, 60, "Gửi quá nhiều, thử lại sau 1 phút")
 # IP qua proxy Next.js giả được (Next giữ nguyên X-Forwarded-For do client gửi), nên thêm trần theo từng quán:
 # spam bằng IP giả vẫn bị chặn ở mức này. Khi deploy, đặt nginx phía trước để ghi đè X-Forwarded-For bằng IP thật.
 per_store = SlidingWindow(30, 60, "Quán đang nhận quá nhiều góp ý, thử lại sau ít phút")
@@ -49,13 +51,15 @@ def get_public_store(slug: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{slug}/reviews", status_code=201)
-def submit_review(slug: str, body: ReviewIn, request: Request, tasks: BackgroundTasks,
+def submit_review(slug: str, body: PublicReviewIn, request: Request, tasks: BackgroundTasks,
                   db: Session = Depends(get_db)):
     ip = _client_ip(request)
+    sender = f"{ip} {body.device or ''}"  # không có mã máy thì tính theo IP
+    per_device.hit(sender)  # trước per_ip: một máy gửi dồn không ăn hết lượt của người dùng chung IP
     per_ip.hit(ip)
     store = _store_by_slug(slug, db)
     per_store.hit(str(store.id))
-    review = Review(store_id=store.id, source="qr", client_hash=spam.client_hash(ip), **body.model_dump())
+    review = Review(store_id=store.id, source="qr", client_hash=spam.client_hash(sender), **body.model_dump(exclude={"device"}))
     db.add(review)
     db.commit()
     tasks.add_task(analyze_reviews, [review.id])

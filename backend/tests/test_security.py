@@ -11,7 +11,8 @@ from app.routers import public
 def test_store_cap_blocks_spam_even_with_rotating_ips(client, monkeypatch):
     h = auth_headers(client)
     client.post("/stores", json={"name": "Phở Ngon", "slug": "pho-ngon"}, headers=h)
-    monkeypatch.setattr(public.per_ip, "limit", 10_000)  # mô phỏng kẻ tấn công đổi IP mỗi lần
+    for limiter in (public.per_ip, public.per_device):
+        monkeypatch.setattr(limiter, "limit", 10_000)  # mô phỏng kẻ tấn công đổi IP mỗi lần
     codes = [client.post("/public/stores/pho-ngon/reviews", json={"content": f"spam {i}"}).status_code for i in range(31)]
     assert codes[:30] == [201] * 30 and codes[30] == 429
 
