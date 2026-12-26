@@ -142,7 +142,10 @@ def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store = Depe
         if (file.filename or "").lower().endswith((".xlsx", ".xls")):
             df = pd.read_excel(io.BytesIO(raw), dtype=object)
         else:
-            df = pd.read_csv(io.BytesIO(raw), encoding="utf-8-sig", dtype=str)
+            header = raw.split(b"\n", 1)[0]
+            # Excel trên Windows đặt vùng Việt Nam lưu CSV bằng dấu chấm phẩy
+            sep = ";" if b";" in header and b"," not in header else ","
+            df = pd.read_csv(io.BytesIO(raw), encoding="utf-8-sig", dtype=str, sep=sep)
     except Exception:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Không đọc được file CSV/Excel")
     df.columns = [str(c).strip().lower() for c in df.columns]

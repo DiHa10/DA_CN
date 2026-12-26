@@ -46,3 +46,14 @@ def test_numeric_ids_still_match_when_a_cell_is_blank(shop, kind):
     assert shop.upload(*file([["Phở ngon", 123, 912345678]])).json() == {"imported": 1, "skipped": 0}
     assert shop.upload(*file([["Phở ngon", 123, 912345678], ["Bún dở", None, None]])).json() == {"imported": 1, "skipped": 1}
     assert {r["author"] for r in shop.rows()} == {"912345678", None}
+
+
+def test_semicolon_csv_from_vietnamese_excel(shop):
+    r = shop.upload("content;rating\nPhở ngon, nước đậm;5\n".encode("utf-8-sig"))
+    assert r.status_code == 201
+    assert [(x["content"], x["rating"]) for x in shop.rows()] == [("Phở ngon, nước đậm", 5)]
+
+
+def test_comma_csv_may_contain_semicolons(shop):
+    assert shop.upload('content,rating\n"Phở ngon; giá ổn",4\n').status_code == 201
+    assert shop.rows()[0]["content"] == "Phở ngon; giá ổn"
