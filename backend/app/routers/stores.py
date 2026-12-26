@@ -96,7 +96,12 @@ def delete_store(store: Store = Depends(owner_store), db: Session = Depends(get_
 def update_report_settings(body: ReportSettings, store: Store = Depends(owner_store), db: Session = Depends(get_db)):
     if body.weekly_report and not body.report_email:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Nhập email nhận báo cáo trước khi bật")
+    just_enabled = body.weekly_report and not store.weekly_report
     store.report_email, store.weekly_report = body.report_email, body.weekly_report
+    now = datetime.now(timezone.utc)
+    if just_enabled and weekly_report.is_due(store, now):
+        # bật giữa tuần: bộ gửi tưởng quán bị lỡ báo cáo tuần trước nên gửi bù trong vòng một giờ, trong khi trang hứa gửi sáng thứ Hai
+        store.last_report_week = weekly_report.last_week(now)[2]
     db.commit()
     return store
 
