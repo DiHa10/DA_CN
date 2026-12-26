@@ -53,10 +53,11 @@ def is_due(store: Store, now: datetime) -> bool:
     return store.last_report_week != last_week(now)[2]
 
 
-def _stats(reviews: list[Review]) -> tuple[int, int, Counter]:
+def _stats(reviews: list[Review]) -> tuple[int, int, int, Counter]:
+    """(số review, số đã phân tích, số tiêu cực, lượt chê theo khía cạnh)."""
     negative = sum(1 for r in reviews if r.analysis and r.analysis.sentiment == "negative")
     aspects = Counter(a.aspect for r in reviews for a in r.aspects if a.sentiment == "negative")
-    return len(reviews), negative, aspects
+    return len(reviews), sum(1 for r in reviews if r.analysis), negative, aspects
 
 
 def _percent(x: float) -> str:
@@ -74,8 +75,8 @@ def build(db: Session, store: Store, now: datetime) -> EmailMessage:
                                            Review.created_at < end, counted()).order_by(Review.created_at.desc())).all()
     this = [r for r in rows if as_utc(r.created_at) >= start]
     prev = [r for r in rows if as_utc(r.created_at) < start]
-    n, neg, aspects = _stats(this)
-    pn, pneg, paspects = _stats(prev)
+    n, done, neg, aspects = _stats(this)
+    pn, pdone, pneg, paspects = _stats(prev)
 
     # khía cạnh bị chê tăng nhiều nhất so với tuần trước; không có cái nào tăng thì lấy cái bị chê nhiều nhất
     rising = max(aspects, key=lambda a: (aspects[a] - paspects[a], aspects[a]), default=None)
@@ -88,7 +89,7 @@ def build(db: Session, store: Store, now: datetime) -> EmailMessage:
     title = f"Báo cáo tuần {period} – {name}"
     facts = [
         f"Đánh giá mới: {n} (tuần trước đó: {pn})",
-        f"Tỉ lệ tiêu cực: {_pct(neg, n)} (tuần trước đó: {_pct(pneg, pn)})",
+        f"Tỉ lệ tiêu cực: {_pct(neg, done)} (tuần trước đó: {_pct(pneg, pdone)})",
     ]
     warnings = []  # (chữ) các điều cần chú ý: khối đỏ trong HTML
     if rising:
@@ -114,7 +115,7 @@ def build(db: Session, store: Store, now: datetime) -> EmailMessage:
     body = (
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr>'
         + kpi("Đánh giá mới", str(n), str(pn)) + '<td width="12"></td>'
-        + kpi("Tỉ lệ tiêu cực", _pct(neg, n), _pct(pneg, pn)) + "</tr></table>"
+        + kpi("Tỉ lệ tiêu cực", _pct(neg, done), _pct(pneg, pdone)) + "</tr></table>"
         + "".join(T.note(T.e(w), T.NEGATIVE) for w in warnings)
         + (T.note(f"<b>Gợi ý từ AI</b><br>{T.e(headline)}") if headline else "")
         + (f'<p style="margin:20px 0 8px;font:bold 13px {T.FONT};letter-spacing:1px;text-transform:uppercase;color:{T.BLUE}">'
