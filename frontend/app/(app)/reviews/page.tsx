@@ -15,6 +15,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const PAGE = 50;
+const REFRESH_MS = 5000;
 const TABS = [["", "Tất cả"], ["negative", SENTIMENT_LABEL.negative], ["neutral", SENTIMENT_LABEL.neutral], ["positive", SENTIMENT_LABEL.positive]];
 const FILTERS = ["q", "complaint", "status", "aspect", "source", "replied", "spam", "hidden", "date_from", "date_to"] as const;
 
@@ -65,6 +66,26 @@ function Reviews() {
     // theo id: danh sách quán tải lại tạo object mới, không được xóa danh sách đang xem
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store?.id, query]);
+
+  // vừa nhập xong thì vài giây tới vài phút sau mới có kết quả: tự cập nhật các dòng "Đang phân tích…", khỏi phải tải lại trang
+  const waiting = reviews?.some((r) => !r.analysis) ?? false;
+  const shown = Math.min(200, reviews?.length ?? 0); // 200: mức tối đa backend cho một lần tải
+  useEffect(() => {
+    if (!store || !waiting) return;
+    const req = list.current;
+    let left = 120; // quá 10 phút mà chưa xong thì thôi hỏi (model lỗi, chờ backend chạy lại)
+    const t = setInterval(async () => {
+      if (--left <= 0) clearInterval(t);
+      const q = new URLSearchParams(query);
+      q.set("limit", String(shown));
+      const fresh = await api<Review[]>(`/stores/${store.id}/reviews?${q}`).catch(() => null);
+      if (!fresh || req !== list.current) return;
+      const byId = new Map(fresh.map((r) => [r.id, r]));
+      setReviews((cur) => cur && cur.map((r) => (r.analysis ? r : byId.get(r.id) ?? r)));
+    }, REFRESH_MS);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store?.id, query, waiting, shown]);
 
   function setFilter(key: string, value: string) {
     const q = new URLSearchParams(query);
