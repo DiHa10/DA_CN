@@ -138,10 +138,11 @@ def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store = Depe
     if len(raw) > MAX_IMPORT_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "File tối đa 5MB")
     try:
+        # giữ nguyên chữ trong ô: để pandas tự đoán kiểu thì cột số có một ô trống biến 123 thành 123.0, mã đánh giá không còn khớp lần nhập trước
         if (file.filename or "").lower().endswith((".xlsx", ".xls")):
-            df = pd.read_excel(io.BytesIO(raw))
+            df = pd.read_excel(io.BytesIO(raw), dtype=object)
         else:
-            df = pd.read_csv(io.BytesIO(raw), encoding="utf-8-sig")
+            df = pd.read_csv(io.BytesIO(raw), encoding="utf-8-sig", dtype=str)
     except Exception:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Không đọc được file CSV/Excel")
     df.columns = [str(c).strip().lower() for c in df.columns]

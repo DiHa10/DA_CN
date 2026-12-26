@@ -1,0 +1,48 @@
+import io
+from datetime import datetime, timedelta, timezone
+
+import pandas as pd
+import pytest
+from fastapi import HTTPException
+
+from app.db import SessionLocal
+from app.models import Review, Store
+from app.routers import reviews as reviews_router
+from tests.conftest import auth_headers
+
+
+@pytest.fixture
+def shop(client):
+    h = auth_headers(client)
+    sid = client.post("/stores", json={"name": "Quán A", "slug": "quan-a"}, headers=h).json()["id"]
+    base = f"/stores/{sid}/reviews"
+
+    class Shop:
+        id = sid
+
+        def upload(self, data, name="r.csv"):
+            return client.post(f"{base}/import", files={"file": (name, data if isinstance(data, bytes) else data.encode())}, headers=h)
+
+        def rows(self, **params):
+            return client.get(base, params=params, headers=h).json()
+
+        def get(self, path):
+            return client.get(f"/stores/{sid}{path}", headers=h)
+
+    return Shop()
+
+
+@pytest.mark.parametrize("kind", ["csv", "xlsx"])
+def test_numeric_ids_still_match_when_a_cell_is_blank(shop, kind):
+    """Cột external_id toàn số, lần sau có thêm dòng trống mã: các dòng cũ vẫn phải bị bỏ qua, không nhập trùng."""
+    def file(rows):
+        df = pd.DataFrame(rows, columns=["content", "external_id", "author"], dtype=object)
+        if kind == "csv":
+            return df.to_csv(index=False).encode(), "r.csv"
+        buf = io.BytesIO()
+        df.to_excel(buf, index=False)
+        return buf.getvalue(), "r.xlsx"
+
+    assert shop.upload(*file([["Phở ngon", 123, 912345678]])).json() == {"imported": 1, "skipped": 0}
+    assert shop.upload(*file([["Phở ngon", 123, 912345678], ["Bún dở", None, None]])).json() == {"imported": 1, "skipped": 1}
+    assert {r["author"] for r in shop.rows()} == {"912345678", None}
