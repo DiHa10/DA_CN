@@ -87,17 +87,22 @@ def flag_reviews(db: Session, reviews: list[Review]) -> None:
     for store_id, batch in batches.items():
         # một truy vấn cho cả lô: mọi review của quán trong ±7 ngày quanh lô (gồm cả chính các review trong lô)
         times = [as_utc(r.created_at) for r in batch]
-        # lazyload: chỉ cần nội dung và ngày, không nạp kèm phân tích/khía cạnh của hàng nghìn review xung quanh
-        pool = db.scalars(select(Review).options(lazyload("*")).where(
+        # chỉ lấy bốn cột, không dựng cả nghìn đối tượng Review cho mỗi lô 32 dòng: nhập 6.000 dòng cùng tuần từng mất gần nửa phút
+        pool = db.execute(select(Review.id, Review.content, Review.created_at, Review.spam_reasons).where(
             Review.store_id == store_id, Review.created_at >= min(times) - span, Review.created_at <= max(times) + span)).all()
         same = defaultdict(list)  # nội dung đã chuẩn hóa -> các review viết y hệt
         for o in pool:
             same[_words(o.content)].append(o)
+        unflagged = set()  # bản trùng chưa bị gắn cờ: chỉ những dòng này mới cần nạp để sửa
         for r in batch:
-            _flag_one(db, r, pool, same, span)
+            unflagged |= {o.id for o in _flag_one(db, r, pool, same, span) if "duplicate" not in (o.spam_reasons or [])}
+        if unflagged:
+            for x in db.scalars(select(Review).options(lazyload("*")).where(Review.id.in_(unflagged))):
+                _add(x, "duplicate")
 
 
-def _flag_one(db: Session, r: Review, pool: list[Review], same: dict, span: timedelta) -> None:
+def _flag_one(db: Session, r: Review, pool: list, same: dict, span: timedelta) -> list:
+    """Gắn cờ cho r; trả về các dòng của pool trùng với r để gắn cờ cả nhóm."""
     created = as_utc(r.created_at)
     if r.content.strip() and is_gibberish(r.content):  # rỗng: khách chỉ bấm "Chọn nhanh", không phải rác
         _add(r, "gibberish")
@@ -107,8 +112,8 @@ def _flag_one(db: Session, r: Review, pool: list[Review], same: dict, span: time
         words = _words(r.content)
         candidates = same[words] if len(words) >= DUPLICATE_MIN_WORDS else []
     copies = [o for o in candidates if o.id != r.id and abs(as_utc(o.created_at) - created) <= span]
-    for x in [r, *copies] if copies else []:
-        _add(x, "duplicate")
+    if copies:
+        _add(r, "duplicate")
     if r.client_hash:
         window = db.scalars(select(Review).where(
             Review.store_id == r.store_id, Review.client_hash == r.client_hash,
@@ -120,3 +125,4 @@ def _flag_one(db: Session, r: Review, pool: list[Review], same: dict, span: time
     a = r.analysis
     if is_rating_mismatch(r.rating, a.sentiment if a else None, a.confidence if a else None):
         _add(r, "rating_mismatch")
+    return copies
