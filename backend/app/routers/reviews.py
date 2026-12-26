@@ -201,8 +201,9 @@ def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int],
 draft_limit = SlidingWindow(60, 3600, "Đã gợi ý quá nhiều câu trả lời trong giờ này, thử lại sau")
 
 
-def _owned_review(review_id: int, store: Store, db: Session) -> Review:
-    review = db.get(Review, review_id)
+def _owned_review(review_id: int, store: Store, db: Session, lock: bool = False) -> Review:
+    """lock: giữ dòng này tới khi commit, người khác sửa cùng đánh giá phải đợi (SQLite bỏ qua)."""
+    review = db.get(Review, review_id, with_for_update=lock or None)
     if not review or review.store_id != store.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy đánh giá")
     return review
@@ -246,7 +247,7 @@ def fix_aspect(review_id: int, aspect: str, body: AspectFix, store: Store = Depe
     """Sửa nhãn model đoán sai cho một khía cạnh; sửa về đúng nhãn của model thì coi như bỏ lần sửa."""
     if aspect not in ASPECT_VI:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không có khía cạnh này")
-    review = _owned_review(review_id, store, db)
+    review = _owned_review(review_id, store, db, lock=True)  # hai người sửa cùng lúc: cả hai cùng thêm một lần sửa thì lỗi 500
     if not review.analysis:
         raise HTTPException(status.HTTP_409_CONFLICT, "Đánh giá đang được phân tích, thử lại sau ít giây")
     fix = next((c for c in review.corrections if c.aspect == aspect), None)
