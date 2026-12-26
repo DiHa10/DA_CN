@@ -1,5 +1,6 @@
 import io
 import re
+import unicodedata
 from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
@@ -53,10 +54,11 @@ def filtered_reviews(
         q = q.where(Review.created_at >= vn_day_start(date_from))
     if date_to:
         q = q.where(Review.created_at < vn_day_start(date_to + timedelta(days=1)))
-    if search and search.strip():
+    search = unicodedata.normalize("NFC", search or "").strip()
+    if search:
         # tìm chữ trong nội dung và trong ô chọn nhanh (cụm từ bị chê ở Tổng quan dẫn sang đây); %, _ người dùng gõ là chữ thường, không phải ký tự đại diện
-        term = search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        tags = [t[0] for t in QUICK_TAGS if search.strip().lower() in t[4]]
+        term = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        tags = [t[0] for t in QUICK_TAGS if search.lower() in t[4]]
         q = q.where(or_(Review.content.ilike(f"%{term}%", escape="\\"),
                         *(cast(Review.quick_tags, String).contains(f'"{t}"', autoescape=True) for t in tags)))
     if complaint:  # review có lời chê: cả review tiêu cực hoặc có khía cạnh bị chê (như khối "Khách hay nhắc khi chê")
