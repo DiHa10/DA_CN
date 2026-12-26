@@ -132,6 +132,7 @@ export default function StoresPage() {
 function QrPanel({ store, origin }: { store: Store; origin: string }) {
   const [copied, setCopied] = useState(false);
   const url = `${origin}/r/${store.slug}`;
+  const localOnly = /^https?:\/\/(localhost|127\.|\[::1\])/.test(origin);
 
   function download() {
     const canvas = document.getElementById(`qr-${store.id}`) as HTMLCanvasElement | null;
@@ -151,7 +152,7 @@ function QrPanel({ store, origin }: { store: Store; origin: string }) {
   return (
     <div className="flex flex-wrap items-start gap-6">
       <div className="size-[152px] flex-none rounded-md border border-border bg-white p-2">
-        {origin && <QRCodeCanvas id={`qr-${store.id}`} value={url} size={134} marginSize={1} role="img" aria-label={`Mã QR mở ${url}`} />}
+        {origin && <QRCodeCanvas id={`qr-${store.id}`} value={url} size={1024} marginSize={4} style={{ width: 134, height: 134 }} role="img" aria-label={`Mã QR mở ${url}`} />}
       </div>
       <div className="min-w-0 flex-1 basis-64">
         <label htmlFor={`link-${store.id}`} className="label">Link form góp ý</label>
@@ -163,6 +164,12 @@ function QrPanel({ store, origin }: { store: Store; origin: string }) {
           </button>
         </div>
         <p className="mt-2 text-sm text-muted">In mã QR đặt ở bàn hoặc quầy thu ngân. Khách quét, chấm sao và viết góp ý, hệ thống tự phân tích.</p>
+        {localOnly && (
+          <p role="alert" className="mt-2 text-sm text-negative">
+            Bạn đang mở web bằng địa chỉ chỉ dùng được trên máy này, điện thoại của khách quét mã sẽ không vào được.
+            Mở web bằng tên miền hoặc địa chỉ IP trong mạng Wi-Fi rồi hãy tải mã để in.
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="btn btn-primary" onClick={download}>Tải mã QR (PNG)</button>
           <a href={url} target="_blank" rel="noreferrer" className="btn">Mở form <ExternalLink aria-hidden strokeWidth={1.75} className="size-3.5" /></a>
