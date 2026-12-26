@@ -16,6 +16,7 @@ from .services.analysis import analyze_pending
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     migrate()  # Alembic upgrade head; đổi cấu trúc bảng thì thêm migration trong alembic/versions
+    google_import.release_interrupted()
     nlp.load_model()  # nạp PhoBERT trước request đầu tiên (nếu đặt NLP_MODEL_DIR)
     threading.Thread(target=analyze_pending, daemon=True).start()  # chạy nền, không chặn server mở cổng
     threading.Thread(target=nlp.warm_up, daemon=True).start()

@@ -7,6 +7,14 @@ from .labels import QUICK_TAG_BY_ID
 from .timeutil import as_utc
 
 
+_CONTROL_RE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+
+
+def strip_control(value):
+    """Thay ký tự điều khiển (hay lẫn vào khi chép từ Word) bằng dấu cách: PostgreSQL không lưu được NUL, Excel không ghi được số còn lại."""
+    return _CONTROL_RE.sub(" ", value) if isinstance(value, str) else value
+
+
 def normalize_phone(value: str | None) -> str | None:
     """Số Việt Nam dạng 0xxxxxxxxx; nhận cả +84 và dấu cách, chấm, gạch. Trống thì None."""
     if not value or not value.strip():
@@ -92,6 +100,8 @@ class StatusIn(BaseModel):
     status: str | None = Field(pattern=r"^(doing|done)$")  # None = chưa xử lý
     note: str | None = Field(default=None, max_length=500)
 
+    _clean = field_validator("note")(strip_control)
+
 
 class ActionIn(BaseModel):
     day: date
@@ -131,6 +141,8 @@ class ReviewIn(BaseModel):
     rating: int | None = Field(default=None, ge=1, le=5)
     author: str | None = Field(default=None, max_length=200)
     quick_tags: list[str] = Field(default_factory=list, max_length=6)
+
+    _clean = field_validator("content", "author")(strip_control)
 
     @field_validator("quick_tags")
     @classmethod

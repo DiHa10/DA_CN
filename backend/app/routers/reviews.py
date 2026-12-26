@@ -4,14 +4,14 @@ from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, UploadFile, status
-from sqlalchemy import or_, select
+from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..labels import ASPECT_VI, SENTIMENT_VI, SOURCE_VI, SPAM_VI, STATUS_VI
+from ..labels import ASPECT_VI, QUICK_TAGS, SENTIMENT_VI, SOURCE_VI, SPAM_VI, STATUS_VI
 from ..models import AspectCorrection, Review, ReviewAnalysis, ReviewAspect, Store, User, utcnow
 from ..ratelimit import SlidingWindow
-from ..schemas import AspectFix, HiddenIn, ReplyDraft, ReplyIn, ReviewIn, ReviewOut, StatusIn
+from ..schemas import AspectFix, HiddenIn, ReplyDraft, ReplyIn, ReviewIn, ReviewOut, StatusIn, strip_control
 from ..security import get_current_user, manager_store, staff_store
 from ..services import reply, spam
 from ..services.analysis import analyze_reviews, apply_corrections
@@ -54,9 +54,11 @@ def filtered_reviews(
     if date_to:
         q = q.where(Review.created_at < vn_day_start(date_to + timedelta(days=1)))
     if search and search.strip():
-        # tìm chữ trong nội dung (cụm từ bị chê ở Tổng quan dẫn sang đây); %, _ người dùng gõ là chữ thường, không phải ký tự đại diện
+        # tìm chữ trong nội dung và trong ô chọn nhanh (cụm từ bị chê ở Tổng quan dẫn sang đây); %, _ người dùng gõ là chữ thường, không phải ký tự đại diện
         term = search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        q = q.where(Review.content.ilike(f"%{term}%", escape="\\"))
+        tags = [t[0] for t in QUICK_TAGS if search.strip().lower() in t[4]]
+        q = q.where(or_(Review.content.ilike(f"%{term}%", escape="\\"),
+                        *(cast(Review.quick_tags, String).contains(f'"{t}"', autoescape=True) for t in tags)))
     if complaint:  # review có lời chê: cả review tiêu cực hoặc có khía cạnh bị chê (như khối "Khách hay nhắc khi chê")
         q = q.where(or_(Review.id.in_(select(ReviewAnalysis.review_id).where(ReviewAnalysis.sentiment == "negative")),
                         Review.id.in_(select(ReviewAspect.review_id).where(ReviewAspect.sentiment == "negative"))))
@@ -77,7 +79,7 @@ def filtered_reviews(
 
 @router.get("", response_model=list[ReviewOut])
 def list_reviews(q=Depends(filtered_reviews), db: Session = Depends(get_db),
-                 limit: int = Query(50, le=200), offset: int = 0):
+                 limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
     return db.scalars(q.limit(limit).offset(offset)).all()
 
 
@@ -124,10 +126,10 @@ def create_review(body: ReviewIn, tasks: BackgroundTasks, store: Store = Depends
 
 
 @router.post("/import", status_code=201)
-async def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store = Depends(manager_store),
-                         db: Session = Depends(get_db)):
+def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store = Depends(manager_store),
+                   db: Session = Depends(get_db)):
     """Nhận CSV/XLSX có cột bắt buộc `content`; cột tùy chọn: rating, author, source, created_at, external_id."""
-    raw = await file.read(MAX_IMPORT_BYTES + 1)
+    raw = file.file.read(MAX_IMPORT_BYTES + 1)
     if len(raw) > MAX_IMPORT_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "File tối đa 5MB")
     try:
@@ -262,6 +264,7 @@ def set_hidden(review_id: int, body: HiddenIn, store: Store = Depends(manager_st
 
 
 def _excel_safe(text: str) -> str:
+    text = strip_control(text)  # dữ liệu lưu từ trước khi có bước lọc lúc nhận
     # nội dung do khách gõ: chuỗi mở đầu bằng = + - @ sẽ thành công thức khi mở bằng Excel
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
@@ -285,4 +288,4 @@ def _parse_time(value) -> datetime | None:
 
 
 def _clean(value):
-    return None if value is None or (isinstance(value, float) and pd.isna(value)) else value
+    return None if value is None or (isinstance(value, float) and pd.isna(value)) else strip_control(value)

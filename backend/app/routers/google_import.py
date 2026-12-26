@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from ..db import get_db
+from ..db import SessionLocal, get_db
 from ..models import ScrapeJob, Store, utcnow
 from ..ratelimit import SlidingWindow
 from ..security import manager_store
@@ -29,6 +29,14 @@ STUCK_AFTER = timedelta(seconds=apify.RUN_TIMEOUT_SECS + 300)  # Apify đã tự
 class GoogleImportIn(BaseModel):
     url: str = Field(min_length=10, max_length=2000)
     max_reviews: int = Field(default=200, ge=1, le=apify.MAX_REVIEWS)
+
+
+def release_interrupted() -> None:
+    """Backend tắt giữa lúc nhập thì job kẹt ở importing: đưa về ready để bấm Nhập lại (dòng đã lưu được bỏ qua theo external_id).
+    shortcut: chỉ đúng khi chạy một tiến trình backend; chạy nhiều worker thì phải phân biệt job của worker còn sống."""
+    with SessionLocal() as db:
+        db.execute(update(ScrapeJob).where(ScrapeJob.status == "importing").values(status="ready"))
+        db.commit()
 
 
 def _out(job: ScrapeJob) -> dict:
@@ -123,12 +131,14 @@ def confirm(job_id: int, tasks: BackgroundTasks, store: Store = Depends(manager_
         raise HTTPException(status.HTTP_409_CONFLICT, "Lần lấy đánh giá này đã được nhập hoặc chưa xong")
     db.refresh(job)
     try:
-        items = apify.reviews(job.dataset_id)
-    except apify.ApifyError as e:
+        ids, job.skipped = import_rows(db, store, apify.to_rows(apify.reviews(job.dataset_id)))
+    except Exception as e:
+        db.rollback()
         job.status = "ready"
         db.commit()
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e))
-    ids, job.skipped = import_rows(db, store, apify.to_rows(items))
+        if isinstance(e, apify.ApifyError):
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e))
+        raise
     job.status, job.imported = "imported", len(ids)
     db.commit()
     tasks.add_task(analyze_reviews, ids)

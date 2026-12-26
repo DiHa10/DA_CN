@@ -131,6 +131,18 @@ def normalize(text: str) -> str:
     return " ".join(TEENCODE.get(w, w) for w in re.findall(r"\w+|[^\w\s]", text))
 
 
+_tokenize_lock = threading.Lock()
+
+
+def tokenize(text: str, **kwargs):
+    """word_tokenize của underthesea, mỗi lúc một luồng: thư viện gán model vào biến chung trước khi nạp xong,
+    luồng khác gọi đúng lúc đó sẽ gặp 'NoneType' object has no attribute 'process'."""
+    with _tokenize_lock:
+        from underthesea import word_tokenize  # nặng, chỉ nạp khi cần
+
+        return word_tokenize(text, **kwargs)
+
+
 def _negated(clause: str, start: int) -> bool:
     words = clause[:start].split()
     for w in reversed(words[-3:]):
@@ -178,8 +190,6 @@ def _negative_clauses(clauses: list[str]) -> set[str]:
 def complaint_phrases(texts: list[str], top: int = 8) -> list[dict]:
     """Điều khách chê, như "phục vụ chậm", "giá hơi cao", đếm theo số review (mỗi review tính một lần).
     Chỉ lấy trong vế câu thật sự là lời chê, và cụm phải có từ nói lên vấn đề. Tách từ tiếng Việt trước ("thuốc_lá" là một từ)."""
-    from underthesea import word_tokenize  # nặng, chỉ nạp khi cần
-
     by_text = [[c.strip() for c in _CLAUSE_SPLIT.split(normalize(t)) if c.strip()] for t in texts]
     unsure = _negative_clauses([c for clauses in by_text for c in clauses if _clause_score(c) == 0])
     counts: Counter = Counter()
@@ -188,7 +198,7 @@ def complaint_phrases(texts: list[str], top: int = 8) -> list[dict]:
         for clause in clauses:
             if _clause_score(clause) >= 0 and clause not in unsure:
                 continue
-            words = [w.lower().replace(" ", "_") for w in word_tokenize(clause) if re.match(r"\w", w)]
+            words = [w.lower().replace(" ", "_") for w in tokenize(clause) if re.match(r"\w", w)]
             for n in range(1, 9):  # đủ dài để giữ trọn "gọi món mãi không thấy ai"
                 for i in range(len(words) - n + 1):
                     g = words[i:i + n]
@@ -266,9 +276,7 @@ def load_model():
 
 def warm_up() -> None:
     """Nạp sẵn bộ tách từ (~3 giây) lúc khởi động, để lần mở Tổng quan đầu tiên không phải chờ."""
-    from underthesea import word_tokenize
-
-    word_tokenize("khởi động")
+    tokenize("khởi động")
 
 
 def _from_rating(rating: int | None, fallback: str) -> str:

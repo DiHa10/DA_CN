@@ -6,7 +6,7 @@ import torch
 from torch import nn
 from transformers import AutoModel, AutoTokenizer
 
-from .nlp import normalize
+from .nlp import normalize, tokenize
 
 ASPECTS = ["food", "drink", "service", "price", "ambience", "location"]
 LABELS = ["none", "positive", "neutral", "negative"]  # "none" = review không nhắc tới khía cạnh
@@ -16,9 +16,7 @@ MAX_LEN = 256  # PhoBERT tối đa 258 vị trí
 
 def segment(text: str) -> str:
     """PhoBERT cần đầu vào đã tách từ ("phục_vụ"); train và chạy thật phải dùng cùng hàm này."""
-    from underthesea import word_tokenize  # import chậm, chỉ nạp khi cần
-
-    return word_tokenize(normalize(text), format="text")
+    return tokenize(normalize(text), format="text")
 
 
 class AbsaModel(nn.Module):

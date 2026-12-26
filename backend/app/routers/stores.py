@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -31,7 +32,10 @@ def create_store(body: StoreIn, user: User = Depends(get_current_user), db: Sess
         raise HTTPException(status.HTTP_409_CONFLICT, "Slug đã được dùng")
     store = Store(**body.model_dump(), members=[StoreMember(user_id=user.id, role="owner")])
     db.add(store)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # hai yêu cầu cùng slug qua bước kiểm tra trên cùng lúc
+        raise HTTPException(status.HTTP_409_CONFLICT, "Slug đã được dùng")
     store.role = "owner"
     return store
 
@@ -148,7 +152,10 @@ def add_member(body: MemberIn, store: Store = Depends(owner_store), db: Session 
     if db.get(StoreMember, (store.id, user.id)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Người này đã là thành viên của quán")
     db.add(StoreMember(store_id=store.id, user_id=user.id, role=body.role))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Người này đã là thành viên của quán")
     return _members(db, store.id)
 
 

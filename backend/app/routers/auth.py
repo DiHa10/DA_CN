@@ -5,6 +5,7 @@ from email.message import EmailMessage
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -31,7 +32,10 @@ def register(body: UserCreate, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Email đã được đăng ký")
     user = User(email=email, password_hash=hash_password(body.password))
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # hai yêu cầu cùng email qua bước kiểm tra trên cùng lúc
+        raise HTTPException(status.HTTP_409_CONFLICT, "Email đã được đăng ký")
     return Token(access_token=create_token(user))
 
 
