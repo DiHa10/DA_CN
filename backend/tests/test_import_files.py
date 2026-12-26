@@ -73,3 +73,11 @@ def test_source_is_one_the_charts_and_filters_know(shop):
     shop.upload("content,source\nPhở ngon,Google Maps\nBún ngon,GOOGLE\nMì ngon,Facebook\nCơm ngon,\n")
     assert {r["content"] for r in shop.rows(source="google")} == {"Phở ngon", "Bún ngon"}
     assert {r["content"] for r in shop.rows(source="csv")} == {"Mì ngon", "Cơm ngon"}
+
+
+def test_future_date_is_treated_as_missing(shop):
+    future = (datetime.now(timezone.utc) + timedelta(days=400)).date().isoformat()
+    shop.upload(f"content,created_at\nPhở ngon,{future}\nBún ngon,2026-01-05\n")
+    days = {r["content"]: datetime.fromisoformat(r["created_at"]) for r in shop.rows()}
+    assert days["Phở ngon"] <= datetime.now(timezone.utc)
+    assert days["Bún ngon"].date().isoformat() == "2026-01-04"  # 00:00 giờ VN

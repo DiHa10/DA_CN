@@ -302,7 +302,9 @@ def _parse_time(value) -> datetime | None:
         return None
     if t.tzinfo is None:
         t = t.tz_localize(VN)
-    return t.tz_convert(timezone.utc).to_pydatetime()
+    t = t.tz_convert(timezone.utc).to_pydatetime()
+    # gõ nhầm năm thành tương lai: coi như không có ngày, nếu không review nằm mãi trong "7 ngày qua" và đầu danh sách
+    return t if t <= datetime.now(timezone.utc) + timedelta(days=1) else None
 
 
 def _clean(value):
