@@ -69,7 +69,7 @@ export default function ImportPage() {
       {store && <GoogleImport key={store.id} storeId={store.id} storeName={store.name} />}
 
       <SectionRow title="Import từ file" description={<>
-        <p>File CSV hoặc Excel, tối đa 5MB và 10.000 dòng.</p>
+        <p>File CSV (UTF-8) hoặc Excel (.xlsx), tối đa 5MB và 10.000 dòng.</p>
         <p>Cột bắt buộc <code className="text-ink">content</code>. Cột tùy chọn: <code className="text-ink">rating</code> (1–5),{" "}
           <code className="text-ink">author</code>, <code className="text-ink">source</code>, <code className="text-ink">created_at</code>,{" "}
           <code className="text-ink">external_id</code>.</p>
@@ -78,7 +78,7 @@ export default function ImportPage() {
         <form onSubmit={upload} className="space-y-4">
           <div>
             <label htmlFor="file" className="label">File đánh giá</label>
-            <input id="file" name="file" type="file" required accept=".csv,.xlsx,.xls"
+            <input id="file" name="file" type="file" required accept=".csv,.xlsx"
               className="input py-2 file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-active file:px-2 file:py-0.5 file:text-sm" />
           </div>
           <div className="flex flex-wrap items-center gap-4">
