@@ -1,4 +1,7 @@
+import logging
+
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from ..db import SessionLocal
 from ..labels import QUICK_TAG_BY_ID
@@ -19,19 +22,36 @@ def analyze_pending() -> int:
 
 
 def analyze_reviews(review_ids: list[int]) -> None:
-    """Chạy trong BackgroundTasks: phân tích và lưu kết quả, ghi đè kết quả cũ."""
+    """Chạy trong BackgroundTasks: phân tích và lưu kết quả, ghi đè kết quả cũ.
+    Một lô lỗi (model hết bộ nhớ, quán vừa bị xóa) không được bỏ rơi các lô sau: chúng sẽ đứng ở "Đang phân tích…" tới lần khởi động lại."""
     with SessionLocal() as db:
         for i in range(0, len(review_ids), BATCH_SIZE):
-            reviews = db.scalars(select(Review).where(Review.id.in_(review_ids[i:i + BATCH_SIZE]))).all()
-            for review, result in zip(reviews, analyze_batch([r.text for r in reviews], [r.rating for r in reviews])):
-                review.analysis = ReviewAnalysis(sentiment=result["sentiment"], confidence=result["confidence"])
-                review.aspects = [ReviewAspect(aspect=a, sentiment=s) for a, s in result["aspects"].items()]
-                if review.quick_tags:
-                    apply_quick_tags(review)
-                if review.corrections:  # phân tích lại không được xóa công người đã sửa nhãn
-                    apply_corrections(review)
-            spam.flag_reviews(db, reviews)  # cần kết quả cảm xúc để so với số sao
-            db.commit()
+            batch = review_ids[i:i + BATCH_SIZE]
+            try:
+                _analyze_batch(db, batch)
+            except Exception:
+                db.rollback()
+                log = logging.getLogger(__name__)
+                log.exception("analysis of %s reviews failed, retrying one by one", len(batch))
+                for review_id in batch:
+                    try:
+                        _analyze_batch(db, [review_id])
+                    except Exception as e:
+                        db.rollback()
+                        log.warning("review %s not analyzed: %s", review_id, e)
+
+
+def _analyze_batch(db: Session, review_ids: list[int]) -> None:
+    reviews = db.scalars(select(Review).where(Review.id.in_(review_ids))).all()
+    for review, result in zip(reviews, analyze_batch([r.text for r in reviews], [r.rating for r in reviews])):
+        review.analysis = ReviewAnalysis(sentiment=result["sentiment"], confidence=result["confidence"])
+        review.aspects = [ReviewAspect(aspect=a, sentiment=s) for a, s in result["aspects"].items()]
+        if review.quick_tags:
+            apply_quick_tags(review)
+        if review.corrections:  # phân tích lại không được xóa công người đã sửa nhãn
+            apply_corrections(review)
+    spam.flag_reviews(db, reviews)  # cần kết quả cảm xúc để so với số sao
+    db.commit()
 
 
 def apply_quick_tags(review: Review) -> None:
