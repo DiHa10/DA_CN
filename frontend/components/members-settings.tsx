@@ -1,6 +1,7 @@
 "use client";
 
 import { StatusLine } from "@/components/section-row";
+import { useStores } from "@/components/store-context";
 import { api, json, type Member, type Role, type Store } from "@/lib/api";
 import { ROLE_LABEL } from "@/lib/labels";
 import { useEffect, useState } from "react";
@@ -10,6 +11,7 @@ const ROLES: Role[] = ["owner", "manager", "staff"];
 
 // Thành viên của quán: thêm người đã có tài khoản theo email, đổi vai trò, xóa. Chỉ owner thấy.
 export function MembersSettings({ store }: { store: Store }) {
+  const { reload } = useStores();
   const [members, setMembers] = useState<Member[] | null>(null);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("staff");
@@ -25,6 +27,7 @@ export function MembersSettings({ store }: { store: Store }) {
     try {
       setMembers(await fn());
       setStatus({ ok: true, text: done });
+      reload().catch(() => {}); // có thể vừa đổi quyền hoặc xóa chính mình: menu và nút phải theo vai trò mới
       return true;
     } catch (e) {
       setStatus({ ok: false, text: (e as Error).message });
