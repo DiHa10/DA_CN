@@ -21,11 +21,12 @@ export default function ImportPage() {
     setBusy("file");
     setFileStatus(null);
     try {
-      const r = await api<{ imported: number; skipped: number }>(`/stores/${store!.id}/reviews/import`, {
+      const r = await api<{ imported: number; skipped: number; bad_dates?: number }>(`/stores/${store!.id}/reviews/import`, {
         method: "POST",
         body: new FormData(formEl),
       });
-      setFileStatus({ ok: true, text: `Đã nhập ${r.imported} đánh giá, bỏ qua ${r.skipped} dòng trùng hoặc trống.` });
+      setFileStatus({ ok: true, text: `Đã nhập ${r.imported} đánh giá, bỏ qua ${r.skipped} dòng trùng hoặc trống.`
+        + (r.bad_dates ? ` ${r.bad_dates} dòng có ngày không đọc được nên tính là hôm nay, hãy ghi kiểu 31/12/2026.` : "") });
       formEl.reset();
     } catch (err) {
       setFileStatus({ ok: false, text: (err as Error).message });
