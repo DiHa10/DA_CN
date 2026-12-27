@@ -111,9 +111,11 @@ def export_reviews(q=Depends(filtered_reviews), store: Store = Depends(manager_s
             "Ẩn khỏi thống kê": "Có" if r.hidden else "",
             "Xử lý": STATUS_VI.get(r.status, ""),
             "Ghi chú xử lý": _excel_safe(r.status_note or ""),
+            "Quán trả lời": _excel_safe(r.reply_text or ""),
+            "Ngày trả lời": vn_date(r.replied_at).isoformat() if r.replied_at else "",
         })
     columns = ["Ngày", "Nguồn", "Khách", "Số sao", "Nội dung", "Chọn nhanh", "Cảm xúc", *ASPECT_VI.values(), "Nghi spam", "Ẩn khỏi thống kê",
-               "Xử lý", "Ghi chú xử lý"]
+               "Xử lý", "Ghi chú xử lý", "Quán trả lời", "Ngày trả lời"]
     buf = io.BytesIO()
     pd.DataFrame(rows, columns=columns).to_excel(buf, index=False, sheet_name="Đánh giá")
     filename = f"danh-gia-{store.slug}-{vn_date(utcnow()).isoformat()}.xlsx"
