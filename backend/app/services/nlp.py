@@ -134,6 +134,17 @@ def normalize(text: str) -> str:
     return " ".join(TEENCODE.get(w, w) for w in re.findall(r"\w+|[^\w\s]", text))
 
 
+def spellings(phrase: str) -> list[str]:
+    """Cụm từ và các cách khách gõ tắt nó, để tìm trong " nội dung ": "đồ ăn không ngon" -> " đồ ăn ko ngon", " đồ ăn k ngon"...
+    Cách gõ tắt có dấu cách chặn hai đầu, nếu không " k ngon" khớp cả "40k ngon"."""
+    found = [phrase]
+    for short, full in TEENCODE.items():
+        found += [v for p in found if (v := re.sub(rf"(?<!\w){full}(?!\w)", short, p)) not in found]
+        if len(found) > 40:  # shortcut: cụm có nhiều từ viết tắt được thì chỉ thử chừng này cách, đủ cho cụm chê 8 từ thường gặp
+            break
+    return [phrase, *(f" {v} " if v.split()[-1] in TEENCODE else f" {v}" for v in found[1:])]
+
+
 _tokenize_lock = threading.Lock()
 
 

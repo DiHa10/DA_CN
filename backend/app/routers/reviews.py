@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, UploadFile, status
-from sqlalchemy import String, and_, cast, or_, select
+from sqlalchemy import String, and_, cast, literal, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -19,6 +19,7 @@ from ..security import get_current_user, manager_store, staff_store
 from ..services import reply, spam
 from ..services.analysis import analyze_reviews, apply_corrections
 from ..services.llm import LLMError
+from ..services.nlp import spellings
 from ..timeutil import VN, vn_date, vn_day_start
 
 router = APIRouter(prefix="/stores/{store_id}/reviews", tags=["reviews"])
@@ -59,9 +60,10 @@ def filtered_reviews(
     search = unicodedata.normalize("NFC", search or "").strip()
     if search:
         # tìm chữ trong nội dung và trong ô chọn nhanh (cụm từ bị chê ở Tổng quan dẫn sang đây); %, _ người dùng gõ là chữ thường, không phải ký tự đại diện
-        term = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        # khách hay gõ tắt: tìm "không ngon" ra cả "ko ngon"
+        terms = [s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") for s in [search, *spellings(search.lower())[1:]]]
         tags = [t[0] for t in QUICK_TAGS if search.lower() in t[4]]
-        q = q.where(or_(Review.content.ilike(f"%{term}%", escape="\\"),
+        q = q.where(or_(*((literal(" ") + Review.content + " ").ilike(f"%{t}%", escape="\\") for t in terms),
                         *(cast(Review.quick_tags, String).contains(f'"{t}"', autoescape=True) for t in tags)))
     if complaint:  # review có lời chê: cả review tiêu cực hoặc có khía cạnh bị chê (như khối "Khách hay nhắc khi chê")
         q = q.where(or_(Review.id.in_(select(ReviewAnalysis.review_id).where(ReviewAnalysis.sentiment == "negative")),
