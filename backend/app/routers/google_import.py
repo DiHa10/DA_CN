@@ -137,7 +137,7 @@ def confirm(job_id: int, tasks: BackgroundTasks, store: Store = Depends(manager_
         raise HTTPException(status.HTTP_409_CONFLICT, "Lần lấy đánh giá này đã được nhập hoặc chưa xong")
     db.refresh(job)
     try:
-        ids, job.skipped = import_rows(db, store, apify.to_rows(apify.reviews(job.dataset_id)))
+        ids, job.skipped, _ = import_rows(db, store, apify.to_rows(apify.reviews(job.dataset_id)))
     except Exception as e:
         db.rollback()
         job.status = "ready"

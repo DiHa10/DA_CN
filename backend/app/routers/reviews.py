@@ -164,9 +164,9 @@ def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store = Depe
     if len(df) > MAX_IMPORT_ROWS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Tối đa {MAX_IMPORT_ROWS} dòng mỗi lần")
 
-    ids, skipped = import_rows(db, store, df.to_dict("records"))
+    ids, skipped, bad_dates = import_rows(db, store, df.to_dict("records"))
     tasks.add_task(analyze_reviews, ids)
-    return {"imported": len(ids), "skipped": skipped}
+    return {"imported": len(ids), "skipped": skipped, **({"bad_dates": bad_dates} if bad_dates else {})}
 
 
 def _check_columns(text: str, sep: str) -> None:
@@ -183,11 +183,12 @@ def _check_columns(text: str, sep: str) -> None:
 _STARS = re.compile(r"([1-4](?:[.,]\d+)?|5(?:[.,]0+)?)\s*(?:/\s*5|sao|stars?|[★⭐*]\ufe0f?)?", re.IGNORECASE)
 
 
-def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int], int]:
-    """Lưu các dòng đánh giá (từ file hoặc Apify), bỏ dòng trống và dòng trùng external_id. Trả về (id đã lưu, số dòng bỏ qua)."""
+def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int], int, int]:
+    """Lưu các dòng đánh giá (từ file hoặc Apify), bỏ dòng trống và dòng trùng external_id.
+    Trả về (id đã lưu, số dòng bỏ qua, số dòng có ngày không đọc được nên tính là hôm nay)."""
     existing = set(db.scalars(select(Review.external_id).where(
         Review.store_id == store.id, Review.external_id.is_not(None))).all())
-    reviews, skipped = [], 0
+    reviews, skipped, bad_dates = [], 0, 0
     for row in rows:
         content = str(_clean(row.get("content")) or "").strip()[:2000]  # ô trống pandas đọc thành NaN, str ra "nan"
         ext = _clean(row.get("external_id"))
@@ -200,6 +201,8 @@ def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int],
         author = _clean(row.get("author"))
         if ext:
             existing.add(ext)
+        if created is None and str(_clean(row.get("created_at")) or "").strip():
+            bad_dates += 1
         reviews.append(Review(
             store_id=store.id, content=content, external_id=ext or None,
             source=_source(_clean(row.get("source"))),
@@ -213,7 +216,7 @@ def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int],
     except IntegrityError:  # hai lần nhập cùng file chạy song song: lần kia vừa lưu các mã này
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "Có lần nhập khác vừa lưu các đánh giá này, hãy thử lại")
-    return [r.id for r in reviews], skipped
+    return [r.id for r in reviews], skipped, bad_dates
 
 
 # mỗi gợi ý chiếm GPU vài giây
