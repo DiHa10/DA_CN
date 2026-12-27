@@ -111,6 +111,12 @@ def start(body: GoogleImportIn, store: Store = Depends(manager_store), db: Sessi
         url = apify.clean_url(body.url)
     except apify.ApifyError as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e))
+    # giữ dòng của quán tới khi lưu xong job: hai người cùng bấm thì người sau phải đợi rồi thấy job vừa tạo, không trả tiền Apify hai lần.
+    # key_share: khách vẫn gửi góp ý được trong lúc chờ (thêm review cần khóa nhẹ trên dòng quán). SQLite bỏ qua khóa.
+    db.execute(select(Store.id).where(Store.id == store.id).with_for_update(key_share=True))
+    current = _latest(db, store)
+    if current and current.status == "running":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Quán này đang lấy đánh giá, đợi xong rồi lấy tiếp")
     per_store.hit(str(store.id))  # đặt sau bước kiểm tra link: dán sai link không mất lượt
     try:
         run = apify.start(url, body.max_reviews)
