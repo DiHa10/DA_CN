@@ -281,6 +281,8 @@ def fix_aspect(review_id: int, aspect: str, body: AspectFix, store: Store = Depe
             review.aspects.append(ReviewAspect(aspect=aspect, sentiment=model_label))
     apply_corrections(review)
     spam.flag_reviews(db, [review])  # cảm xúc đổi thì luật "số sao ngược nội dung" phải xét lại
+    if not review.spam_reasons:  # hết nghi spam thì tính lại vào thống kê, giống luật ở set_hidden
+        review.hidden = False
     db.commit()
     db.refresh(review)
     return review
