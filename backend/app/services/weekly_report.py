@@ -80,7 +80,7 @@ def build(db: Session, store: Store, now: datetime) -> EmailMessage:
     pn, pdone, pneg, paspects = _stats(prev)
 
     # khía cạnh bị chê tăng nhiều nhất so với tuần trước; không có cái nào tăng thì lấy cái bị chê nhiều nhất
-    rising = max(aspects, key=lambda a: (aspects[a] - paspects[a], aspects[a]), default=None)
+    rising = max(aspects, key=lambda a: (max(0, aspects[a] - paspects[a]), aspects[a]), default=None)
     quotes = [r.text for r in this if r.analysis and r.analysis.sentiment == "negative"][:3]
     headline = store.insight.content.get("headline") if store.insight else None
     first, last = start.astimezone(VN), (end - timedelta(seconds=1)).astimezone(VN)
