@@ -117,7 +117,10 @@ export default function DashboardPage() {
 
       {data && data.analyzed === 0 && (
         <div className="rounded-lg border border-dashed border-control px-4 py-3 text-sm text-muted">
-          {data.since
+          {data.total > 0 ? <>
+            Đã nhận {data.total} đánh giá, đang phân tích. Số liệu sẽ hiện khi phân tích xong.{" "}
+            <button onClick={load} className="cursor-pointer font-medium text-accent hover:underline">Tải lại</button>
+          </> : data.since
             ? `Không có đánh giá nào trong ${rangeLabel.toLowerCase()} qua. Chọn khoảng dài hơn ở trên.`
             : "Chưa có đánh giá nào. Import file từ Google Maps hoặc in mã QR ở trang Cửa hàng để khách gửi góp ý."}
         </div>

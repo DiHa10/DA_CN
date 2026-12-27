@@ -55,7 +55,8 @@ export function NegativeAlertProvider({ children }: { children: React.ReactNode 
     const run = () => poll(() => on);
     run();
     const t = setInterval(run, POLL_MS);
-    return () => { on = false; clearInterval(t); };
+    // đổi quán: bỏ danh sách của quán cũ, nếu không số "Tiêu cực mới" và mốc đã xem của quán cũ bị gán cho quán mới
+    return () => { on = false; clearInterval(t); setLatest([]); setSeen(null); };
   }, [poll]);
 
   const newIds = new Set(seen === null ? [] : latest.filter((r) => r.id > seen).map((r) => r.id));
