@@ -1,3 +1,4 @@
+import csv
 import io
 import re
 import unicodedata
@@ -148,7 +149,11 @@ def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store = Depe
             header = raw.split(b"\n", 1)[0]
             # Excel trên Windows đặt vùng Việt Nam lưu CSV bằng dấu chấm phẩy
             sep = ";" if b";" in header and b"," not in header else ","
-            df = pd.read_csv(io.BytesIO(raw), encoding="utf-8-sig", dtype=str, sep=sep)
+            _check_columns(raw.decode("utf-8-sig"), sep)
+            # index_col=False: dòng nào cũng dư dấu phẩy ở cuối thì pandas lấy cột nội dung làm chỉ mục, số sao thành nội dung
+            df = pd.read_csv(io.BytesIO(raw), encoding="utf-8-sig", dtype=str, sep=sep, index_col=False)
+    except HTTPException:
+        raise
     except Exception:
         if raw.startswith(b"\xd0\xcf\x11\xe0"):  # Excel 97-2003, pandas cần thêm thư viện xlrd mới đọc được
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Chưa hỗ trợ file .xls đời cũ: mở bằng Excel rồi lưu lại thành .xlsx")
@@ -162,6 +167,16 @@ def import_reviews(file: UploadFile, tasks: BackgroundTasks, store: Store = Depe
     ids, skipped = import_rows(db, store, df.to_dict("records"))
     tasks.add_task(analyze_reviews, ids)
     return {"imported": len(ids), "skipped": skipped}
+
+
+def _check_columns(text: str, sep: str) -> None:
+    """Lời khách có dấu phẩy mà không đặt trong ngoặc kép thì bị cắt thành nhiều ô: báo đúng dòng, không nhập nửa câu."""
+    reader = csv.reader(io.StringIO(text), delimiter=sep)
+    width = len(next(reader, []))
+    for row in reader:
+        if any(cell.strip() for cell in row[width:]):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Dòng {reader.line_num} có nhiều ô hơn dòng tiêu đề. "
+                                f'Nội dung có dấu "{sep}" phải đặt trong ngoặc kép, hoặc lưu file thành .xlsx')
 
 
 def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int], int]:
