@@ -179,6 +179,10 @@ def _check_columns(text: str, sep: str) -> None:
                                 f'Nội dung có dấu "{sep}" phải đặt trong ngoặc kép, hoặc lưu file thành .xlsx')
 
 
+# số sao từ 1 tới 5, cả khi file ghi kiểu "4,0", "5 sao", "3/5", "2 ★"
+_STARS = re.compile(r"([1-4](?:[.,]\d+)?|5(?:[.,]0+)?)\s*(?:/\s*5|sao|stars?|[★⭐*]\ufe0f?)?", re.IGNORECASE)
+
+
 def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int], int]:
     """Lưu các dòng đánh giá (từ file hoặc Apify), bỏ dòng trống và dòng trùng external_id. Trả về (id đã lưu, số dòng bỏ qua)."""
     existing = set(db.scalars(select(Review.external_id).where(
@@ -187,19 +191,19 @@ def import_rows(db: Session, store: Store, rows: list[dict]) -> tuple[list[int],
     for row in rows:
         content = str(_clean(row.get("content")) or "").strip()[:2000]  # ô trống pandas đọc thành NaN, str ra "nan"
         ext = _clean(row.get("external_id"))
-        ext = str(ext)[:200] if ext is not None else None
+        ext = str(ext).strip()[:200] if ext is not None else None  # ô chỉ có dấu cách là không có mã, không phải mã trùng nhau
         if len(content) < 2 or (ext and ext in existing):
             skipped += 1
             continue
-        rating = pd.to_numeric(_clean(row.get("rating")), errors="coerce")
+        rating = _STARS.fullmatch(str(_clean(row.get("rating"))).strip())
         created = _parse_time(_clean(row.get("created_at")))
         author = _clean(row.get("author"))
         if ext:
             existing.add(ext)
         reviews.append(Review(
-            store_id=store.id, content=content, external_id=ext,
+            store_id=store.id, content=content, external_id=ext or None,
             source=_source(_clean(row.get("source"))),
-            rating=int(rating) if not pd.isna(rating) and 1 <= rating <= 5 else None,
+            rating=int(rating[1][0]) if rating else None,
             author=str(author)[:200] if author is not None else None,
             created_at=created or datetime.now(timezone.utc),
         ))
