@@ -1,3 +1,4 @@
+import threading
 import time
 from collections import defaultdict, deque
 
@@ -16,6 +17,8 @@ class SlidingWindow:
         self.limit, self.window, self.message = limit, window_s, message
         self._hits: dict[str, deque] = defaultdict(deque)
         self._since_sweep = 0
+        # FastAPI chạy các hàm xử lý ở nhiều luồng: kiểm tra rồi mới ghi mà không khóa thì nhiều lượt cùng lọt qua giới hạn
+        self._lock = threading.RLock()
 
     def _prune(self, key: str) -> deque:
         now, hits = time.monotonic(), self._hits.get(key, deque())
@@ -33,16 +36,19 @@ class SlidingWindow:
 
     def check(self, key: str) -> None:
         """Ném 429 nếu khóa đã chạm giới hạn; không tự ghi nhận."""
-        if len(self._prune(key)) >= self.limit:
-            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, self.message)
+        with self._lock:
+            if len(self._prune(key)) >= self.limit:
+                raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, self.message)
 
     def hit(self, key: str) -> None:
-        self.check(key)
-        self._hits[key].append(time.monotonic())
-        self._since_sweep += 1
-        if self._since_sweep >= self.SWEEP_EVERY:
-            self._since_sweep = 0
-            self._sweep()
+        with self._lock:
+            self.check(key)
+            self._hits[key].append(time.monotonic())
+            self._since_sweep += 1
+            if self._since_sweep >= self.SWEEP_EVERY:
+                self._since_sweep = 0
+                self._sweep()
 
     def reset(self, key: str) -> None:
-        self._hits.pop(key, None)
+        with self._lock:
+            self._hits.pop(key, None)

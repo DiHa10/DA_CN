@@ -65,12 +65,18 @@ def _sync(db: Session, job: ScrapeJob) -> ScrapeJob:
         return job
     try:
         state = apify.run_status(job.run_id)
-        if state == "SUCCEEDED":
-            _finish(job, apify.reviews(job.dataset_id))
-        elif state in ("FAILED", "ABORTED", "TIMED-OUT"):
-            _fail(job, "Apify không lấy được đánh giá của địa điểm này, thử lại sau.")
+        items = apify.reviews(job.dataset_id) if state == "SUCCEEDED" else []
     except apify.ApifyError:
-        pass
+        state, items = None, []
+    # trong lúc chờ Apify, lần hỏi khác có thể đã xong và người dùng đã bấm Nhập: ghi đè thì job quay về "ready"
+    current = db.get(ScrapeJob, job.id, populate_existing=True, with_for_update=True)
+    if not current or current.status != "running":
+        db.commit()
+        return job
+    if state == "SUCCEEDED":
+        _finish(job, items)
+    elif state in ("FAILED", "ABORTED", "TIMED-OUT"):
+        _fail(job, "Apify không lấy được đánh giá của địa điểm này, thử lại sau.")
     if job.status == "running" and utcnow() - as_utc(job.created_at) > STUCK_AFTER:
         _fail(job, "Lấy đánh giá quá lâu nên đã dừng, thử lại sau.")
     db.commit()
