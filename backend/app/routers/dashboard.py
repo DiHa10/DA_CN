@@ -9,7 +9,7 @@ from ..db import get_db
 from ..models import Review, Store, counted
 from ..security import staff_store
 from ..services import anomaly
-from ..services.nlp import complaint_clauses, complaint_phrases
+from ..services.nlp import complaint_clauses, complaint_phrases, spellings
 from ..timeutil import VN, as_utc, vn_date, vn_day_start
 
 router = APIRouter(prefix="/stores/{store_id}/dashboard", tags=["dashboard"])
@@ -108,9 +108,9 @@ def summary(days: int | None = Query(None, ge=1, le=3650), brief: bool = False,
     complaints = [r.text for r in sorted(analyzed, key=lambda r: r.created_at, reverse=True) if is_complaint(r)]
     # shortcut: tách từ ~3ms/review nên chỉ tìm cụm trong 200 review chê gần nhất; cần cả lịch sử thì tính sẵn khi phân tích.
     # Số hiển thị đếm lại đúng như trang Đánh giá lọc (?q=cụm&complaint=true): review có lời chê chứa cụm đó, bấm vào ra đúng số ấy
-    lowered = [c.lower() for c in complaints]
-    phrases = [] if brief else [{"phrase": p["phrase"], "count": sum(p["phrase"] in c for c in lowered)}
-                                for p in complaint_phrases(complaints[:200], top=12)]
+    lowered = [f" {c.lower()} " for c in complaints]
+    phrases = [] if brief else [{"phrase": p["phrase"], "count": sum(any(f in c for f in forms) for c in lowered)}
+                                for p in complaint_phrases(complaints[:200], top=12) for forms in [spellings(p["phrase"])]]
     phrases = sorted((p for p in phrases if p["count"] >= 2), key=lambda p: -p["count"])[:8]
     ratings = [r.rating for r in reviews if r.rating]
     previous = None  # cùng độ dài ngay trước khoảng đang xem: thẻ chỉ số ghi "so với 30 ngày trước"
