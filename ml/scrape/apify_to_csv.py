@@ -10,7 +10,7 @@ import csv
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent / "out"
@@ -23,7 +23,8 @@ def load(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def convert(rows: list[dict]) -> dict[str, list[dict]]:
+def convert(rows: list[dict]) -> dict[tuple[str, str], list[dict]]:
+    """(tên quán, placeId) -> các dòng. Gom cả theo placeId vì chi nhánh của một chuỗi thường trùng tên."""
     if rows and not {"text", "stars"} <= rows[0].keys():
         raise SystemExit(f"Không thấy cột 'text' và 'stars'. Các cột có trong file: {sorted(rows[0].keys())}")
     by_place = defaultdict(list)
@@ -31,7 +32,7 @@ def convert(rows: list[dict]) -> dict[str, list[dict]]:
         text = (r.get("text") or "").strip()
         if not text:
             continue
-        by_place[r.get("title") or "quan"].append({
+        by_place[r.get("title") or "quan", r.get("placeId") or ""].append({
             "content": text,
             "rating": r.get("stars") or "",
             "created_at": r.get("publishedAtDate") or "",
@@ -45,8 +46,12 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
     OUT.mkdir(exist_ok=True)
-    for place, reviews in convert(load(Path(sys.argv[1]))).items():
+    used = Counter()
+    for (place, _), reviews in convert(load(Path(sys.argv[1]))).items():
         name = re.sub(r"[^\w-]+", "_", place).strip("_")[:60] or "quan"
+        used[name] += 1
+        if used[name] > 1:
+            name += f"_{used[name]}"
         path = OUT / f"{name}.csv"
         with open(path, "w", encoding="utf-8-sig", newline="") as f:
             w = csv.DictWriter(f, fieldnames=["content", "rating", "created_at", "source", "external_id"])
