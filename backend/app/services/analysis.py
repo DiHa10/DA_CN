@@ -9,7 +9,7 @@ from ..models import Review, ReviewAnalysis, ReviewAspect
 from . import spam
 from .nlp import analyze_batch, overall
 
-BATCH_SIZE = 32
+BATCH_SIZE = 128  # mỗi lô phải quét lại review quanh đó để tìm trùng, nên lô nhỏ quá thì chậm; model tự chia tiếp thành 32
 
 
 def analyze_pending() -> int:
