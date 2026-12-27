@@ -6,6 +6,7 @@ Các hàm kiểm tra là hàm thuần (không cần DB) để test và đo độ
 import hashlib
 import hmac
 import re
+import unicodedata
 from collections import defaultdict
 from datetime import timedelta
 from difflib import SequenceMatcher
@@ -37,10 +38,17 @@ def client_hash(sender: str) -> str:
     return hmac.new(SECRET_KEY.encode(), sender.encode(), hashlib.sha256).hexdigest()[:32]
 
 
+# khách chấm điểm bằng chữ số: "10/10", "4/5", "10đ", "9 điểm" (không tính "150đ" là giá tiền, "1/2/2026" là ngày)
+_SCORE_RE = re.compile(r"(?<![\d/])(?:10|\d)\s*(?:/\s*(?:10|5)(?![\d/])|(?:đ|điểm)\b)", re.IGNORECASE)
+
+
 def is_gibberish(text: str) -> bool:
+    if _SCORE_RE.search(text):
+        return False
     # gộp ký tự lặp trước: "ngonnnnn" -> "ngon" là khách nhấn mạnh, còn "aaaaaa" -> "a" mới là vô nghĩa
     collapsed = re.sub(r"(.)\1+", r"\1", text)
-    chars = [c for c in collapsed if not c.isspace()]
+    # không đếm emoji (So, kèm màu da Sk và ký tự nối Mn, Cf): "Ngon 😍👍❤️" vẫn là một lời khen
+    chars = [c for c in collapsed if not c.isspace() and unicodedata.category(c) not in ("So", "Sk", "Mn", "Cf")]
     letters = sum(c.isalpha() for c in chars)
     return letters < 2 or letters / len(chars) < 0.5  # chỉ dấu câu/số/emoji, hoặc phần lớn không phải chữ
 

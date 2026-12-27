@@ -18,7 +18,7 @@ Kho review thật: 1940 review (1790 VLSP + 150 câu ngắn), so từng cặp (1
 | Luật | Precision | Recall | F1 |
 |---|---:|---:|---:|
 | Trùng lặp (20 cặp spam, 6 cặp khó) | 0.93 | 0.70 | 0.80 |
-| Nội dung vô nghĩa (24 rác, 14 câu ngắn thật) | 0.89 | 0.71 | 0.79 |
+| Nội dung vô nghĩa (24 rác, 14 câu ngắn thật) | 1.00 | 0.71 | 0.83 |
 
 ### Trùng lặp: spam đăng lại có biến đổi
 
@@ -60,4 +60,4 @@ Kho review thật: 1940 review (1790 VLSP + 150 câu ngắn), so từng cặp (1
 
 Bỏ sót: `asdfghjkl`, `qwerty`, `test`, `abc xyz`, `jdjdjdjd`, `hdhdhdhd`, `lorem ipsum`
 
-Câu thật bị nhận nhầm: `10/10`, `10đ`
+Câu thật bị nhận nhầm: không có
