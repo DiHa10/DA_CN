@@ -4,6 +4,7 @@ import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
@@ -44,6 +45,13 @@ app.add_middleware(
 for r in (auth, stores, reviews, public, dashboard, insights, actions, google_import):
     app.include_router(r.router)
 app.include_router(public.demo)
+
+
+@app.exception_handler(RequestValidationError)
+def invalid_input(request: Request, exc: RequestValidationError):
+    """Như mặc định của FastAPI nhưng không chép lại giá trị đã gửi: emoji bị cắt đôi không ghi được thành UTF-8 nên lỗi nhập liệu
+    biến thành lỗi 500, và mật khẩu vừa gõ không nên nằm trong câu trả lời."""
+    return JSONResponse({"detail": [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]}, status_code=422)
 
 
 @app.exception_handler(DataError)
